@@ -1,13 +1,13 @@
 {
   "name": "antigravity-lantern-fair",
   "displayName": "上元灯市 · Antigravity Lantern Fair",
-  "description": "上元灯市 · Antigravity 输入框微缩灯街皮肤。闲时摊前人来人往，思考时提灯穿街过桥，完成时绽放打铁花，檐角鞭炮随上下文接长。",
+  "description": "上元灯市 · Antigravity 全界面微缩灯街皮肤。输入框上沿是灯市，界面其余部分是宣纸暖金 / 上元夜墨的同一套配色，闲时摊前人来人往，思考时提灯穿街过桥，完成时绽放打铁花，檐角鞭炮随上下文接长。",
   "version": "0.1.0",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Games55k",
     "url": "https://github.com/Games55k"
   },
-  "homepage": "https://github.com/Games55k/antigravity-lantern-fair",
-  "repository": "https://github.com/Games55k/antigravity-lantern-fair"
+  "homepage": "https://github.com/sea1dream/antigravity-lantern-fair",
+  "repository": "https://github.com/sea1dream/antigravity-lantern-fair"
 }

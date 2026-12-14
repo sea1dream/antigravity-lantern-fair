@@ -30,6 +30,7 @@ import {
 import { CdpSession, listEligiblePages } from './cdp/transport.mjs';
 import { readActiveTelemetry, isSqliteAvailable } from './telemetry/context-reader.mjs';
 import {
+  buildConfigSyncExpression,
   buildHeartbeatExpression,
   buildInjectPayload,
   buildTelemetryPushExpression,
@@ -47,7 +48,7 @@ export async function getStatus() {
   const lock = readLockInfo(PID_FILE) || readLockInfo(LEGACY_PID_FILE);
   const lockPath = readLockInfo(PID_FILE) ? PID_FILE : LEGACY_PID_FILE;
   const pid = lock?.pid ?? null;
-  const alive = pid ? isExpectedDaemonProcess(pid, lockPath) : false;
+  const alive = pid ? isExpectedDaemonProcess(pid, lockPath, { forStatus: true }) : false;
   const port = readCdpPort(portFile, process.env, alive ? lock?.cdpPort : null);
   const telemetry = readActiveTelemetry();
 
@@ -167,7 +168,7 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
     return !cur || !cur.token || cur.token === ownerToken;
   };
 
-  const sessions = new Map(); // targetId -> { session, scriptId, lastHash, lastPushKey, lastLeaseAt }
+  const sessions = new Map(); // targetId -> { session, scriptId, lastRuntimeHash, lastConfigKey, lastPushKey, lastLeaseAt }
   let stopping = false;
   let sleepResolve = null;
 
@@ -268,8 +269,9 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
         }
 
         // This script is shared across windows and future navigations. Start
-        // empty and only push the data belonging to the active document.
-        const { expression, codeHash } = buildInjectPayload(cfg);
+        // empty and only push config/data belonging to the active document.
+        const { expression, runtimeHash, cfgJson } = buildInjectPayload(cfg);
+        const configSyncExpr = buildConfigSyncExpression(cfg);
         const heartbeatExpr = buildHeartbeatExpression(ownerToken, leaseMs);
 
         for (const page of pages) {
@@ -278,7 +280,7 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
           if (!entry) {
             try {
               const session = await CdpSession.connect(page.webSocketDebuggerUrl);
-              entry = { session, scriptId: null, lastHash: '', lastPushKey: '', lastLeaseAt: 0 };
+              entry = { session, scriptId: null, lastRuntimeHash: '', lastConfigKey: '', lastPushKey: '', lastLeaseAt: 0 };
               session.onClose = () => sessions.delete(page.id);
               sessions.set(page.id, entry);
               log(`Attached window: "${(page.title || 'Antigravity').slice(0, 48)}"`);
@@ -288,7 +290,7 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
           }
 
           try {
-            if (entry.lastHash !== codeHash) {
+            if (entry.lastRuntimeHash !== runtimeHash) {
               if (entry.scriptId) {
                 await entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }).catch(() => {});
                 entry.scriptId = null;
@@ -296,7 +298,8 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
               const added = await entry.session.send('Page.addScriptToEvaluateOnNewDocument', { source: expression }).catch(() => null);
               entry.scriptId = added?.identifier || null;
               await entry.session.evaluate(expression, 8000);
-              entry.lastHash = codeHash;
+              entry.lastRuntimeHash = runtimeHash;
+              entry.lastConfigKey = '';
               entry.lastPushKey = '';
               entry.lastLeaseAt = 0;
             }
@@ -306,7 +309,7 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
             if (now - entry.lastLeaseAt >= leaseRenewInterval) {
               const hb = await entry.session.evaluate(heartbeatExpr, 2500);
               if (hb && hb.unmounted) {
-                entry.lastHash = '';
+                entry.lastRuntimeHash = '';
                 continue;
               }
               if (hb?.ok) entry.lastLeaseAt = now;
@@ -316,12 +319,22 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
             const [documentStart, conversationId] = await entry.session.evaluate(
               `[performance.timeOrigin, ${READ_ACTIVE_CONV_EXPRESSION}]`, 2500
             );
+            const configKey = `${documentStart}\0${cfgJson}`;
+            if (configKey !== entry.lastConfigKey) {
+              const synced = await entry.session.evaluate(configSyncExpr, 3000);
+              if (synced && synced.unmounted) {
+                entry.lastRuntimeHash = '';
+                continue;
+              }
+              if (synced?.ok) entry.lastConfigKey = configKey;
+            }
+
             const telemetry = readActiveTelemetry({ conversationId, allowLatest: false });
             const pushKey = JSON.stringify([documentStart, telemetry]);
             if (pushKey !== entry.lastPushKey) {
               const res = await entry.session.evaluate(boundPush(telemetry), 3000);
               if (res && res.unmounted) {
-                entry.lastHash = '';
+                entry.lastRuntimeHash = '';
               } else if (res?.ok) {
                 entry.lastPushKey = pushKey;
               }
@@ -339,11 +352,11 @@ export async function runWatchDaemon({ managedBySidecar = false, replaceExisting
     if (stopping) break;
     await new Promise((resolve) => {
       sleepResolve = resolve;
-      const timer = setTimeout(() => {
+      // While waiting for the first window this may be the only live handle.
+      setTimeout(() => {
         sleepResolve = null;
         resolve();
       }, pollMs);
-      timer.unref?.();
     });
   }
 }

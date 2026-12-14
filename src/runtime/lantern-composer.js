@@ -14,8 +14,16 @@
       const explicit = html.getAttribute('data-ag-cs-theme') || html.getAttribute('data-theme') || '';
       if (explicit === 'light') return true;
       if (explicit === 'dark') return false;
-      if (html.classList.contains('light') || body?.classList?.contains('light')) return true;
-      if (html.classList.contains('dark') || body?.classList?.contains('dark')) return false;
+      // Antigravity keeps the selected theme in body classes (theme-light /
+      // theme-dark). Read it before any computed color: full-UI paints the
+      // body itself, so its background can no longer reveal the host theme.
+      const classSets = [html.classList, body?.classList].filter(Boolean);
+      if (classSets.some((list) => list.contains('light') || list.contains('vscode-light') || list.contains('theme-light'))) return true;
+      if (classSets.some((list) => list.contains('dark') || list.contains('vscode-dark') || list.contains('theme-dark'))) return false;
+      const inlineScheme = String(html.style?.colorScheme || '').toLowerCase();
+      const scheme = inlineScheme || String(getComputedStyle(html).colorScheme || '').toLowerCase();
+      if (/\blight\b/.test(scheme) && !/\bdark\b/.test(scheme)) return true;
+      if (/\bdark\b/.test(scheme) && !/\blight\b/.test(scheme)) return false;
       const bg = getComputedStyle(body || html).backgroundColor || '';
       const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
       if (m) {
@@ -769,7 +777,7 @@
     function updateBanks(dt) {
       elapsed += dt;
       const compact = !layout || layout.hidden;
-      const active = pace > .05 && !passage.hasAttribute('data-obstructed');
+      const active = pace > .05 && passage.getAttribute('data-obstructed') !== 'hard';
       const x = compact ? position(compactVisitor).x : join + road-layout.length;
       const atStall = active && (compact || road < 33);
       greeting = toward(greeting, atStall ? 1 : 0, dt*(atStall ? 1.05 : .68));
@@ -920,9 +928,9 @@
     const crowd = [];
     function paint() {
       if (!ready) return;
-      const midVisible = !passage.hasAttribute('data-obstructed');
-      const eastVisible = !bridge.parentElement.hasAttribute('data-obstructed') && bridge.clientWidth > 0;
-      const westVisible = !tower.parentElement.hasAttribute('data-obstructed') && tower.clientWidth > 0;
+      const midVisible = passage.getAttribute('data-obstructed') !== 'hard';
+      const eastVisible = bridge.parentElement.getAttribute('data-obstructed') !== 'hard' && bridge.clientWidth > 0;
+      const westVisible = tower.parentElement.getAttribute('data-obstructed') !== 'hard' && tower.clientWidth > 0;
       const bearer = traveller(midVisible);
       const compact = !layout || layout.hidden;
       if (eastVisible) {
@@ -998,7 +1006,7 @@
         // across host state updates when animation is disabled.
         if (!ready || motion.matches) return;
         const busy = state === 'thinking';
-        if (layout && !layout.hidden && !passage.hasAttribute('data-obstructed')) {
+        if (layout && !layout.hidden && passage.getAttribute('data-obstructed') !== 'hard') {
           bazaar.tick(dt,busy);
         }
         pace = toward(pace,busy ? 1 : 0,dt*(busy ? 3.5 : 2.7));
@@ -1014,7 +1022,7 @@
     };
   }
 
-  function createProcession(canvas, motion, embers, garland, walkers, sprites) {
+  function createProcession(canvas, motion, embers, garland, walkers, sprites, fullUi) {
     const doc = canvas.ownerDocument;
     const g = canvas.getContext('2d');
     const lamp = embers.getContext('2d');
@@ -1251,7 +1259,7 @@
     function lotus(t) {
       if (!lamp) return;
       if (motion.matches || !embers.isConnected || !embers.clientWidth ||
-          embers.parentElement?.hasAttribute('data-obstructed')) {
+          embers.parentElement?.getAttribute('data-obstructed') === 'hard') {
         if (embersDirty) {
           lamp.clearRect(0, 0, 64, 56);
           embersDirty = false;
@@ -1331,10 +1339,11 @@
       lotus(time);
       garland.draw(dt, intensity);
       walkers.draw(state, dt);
+      fullUi?.draw(dt, intensity, time, bloom);
     }
     function frame(now) {
       request = requestAnimationFrame(frame);
-      const interval = 1000 / Math.min(60, Math.max(15, Number(config.targetFps) || 30));
+      const interval = 1000 / Math.min(120, Math.max(15, Number(config.targetFps) || 30));
       if (now - last < interval - 1) return;
       const dt = Math.min(.08, (now - last) / 1000);
       last = now;
@@ -1432,6 +1441,492 @@
     const hitCache = new Map();
     const litState = () => scene?.update(state, config);
 
+    // Full-UI Lantern Fair extension: discovers host layout landmarks by
+    // geometry/semantics without fragile class names, harmonizes neutral opaque
+    // wrappers, and mounts click-through ambient ornaments & side-margin sky lanterns.
+    function createFullUi() {
+      const tagged = new Set();
+      let mainEl = null, sideEl = null, backdrop = null, frameEl = null, skyCanvas = null, skyCtx = null;
+      let sideOrnament = null, skyW = 0, skyH = 0, skyDpr = 1, skyDirty = false;
+      let skyGutter = 0, frameTop = 0, uiResize = null, lastScan = 0, themeOnly = false;
+
+      // Four distant sky lanterns that stay in the empty gutters beside the
+      // transcript column. Positions are fractions of the measured gutter, so
+      // they never drift over message text or under a side panel.
+      const skyLanterns = [
+        { side: -1, u: 0.26, phase: 0.08, speed: 0.022, sway: 5, size: 1.34 },
+        { side: -1, u: 0.72, phase: 0.54, speed: 0.017, sway: 4, size: 1.02 },
+        { side: 1, u: 0.24, phase: 0.27, speed: 0.020, sway: 6, size: 1.28 },
+        { side: 1, u: 0.69, phase: 0.69, speed: 0.016, sway: 5, size: 0.98 },
+      ];
+
+      function mark(el, attr, value) {
+        if (!el) return;
+        if (el.getAttribute(attr) !== value) el.setAttribute(attr, value);
+        tagged.add(el);
+      }
+
+      function isNeutralColorString(bg) {
+        if (!bg || bg === 'transparent' || bg === 'none') return false;
+        // rgb(r, g, b[, a]) or CSS4 space syntax rgb(r g b / a)
+        let m = bg.match(/^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:\s*[,/]\s*([0-9.%]+))?\s*\)$/);
+        if (m) {
+          const rawA = m[4];
+          const a = rawA === undefined ? 1 : rawA.endsWith('%') ? parseFloat(rawA) / 100 : parseFloat(rawA);
+          if (!(a >= 0.5)) return false;
+          const r = parseFloat(m[1]), g = parseFloat(m[2]), b = parseFloat(m[3]);
+          return Math.max(r, g, b) - Math.min(r, g, b) <= 26;
+        }
+        // oklch(L C H [/ a]) or lch(L C H [/ a])
+        m = bg.match(/^(ok)?lch\(\s*[0-9.%-]+\s+([0-9.%]+)\s+[0-9.a-z-]+(?:\s*\/\s*([0-9.%]+))?\s*\)$/i);
+        if (m) {
+          const rawA = m[3];
+          const a = rawA === undefined ? 1 : rawA.endsWith('%') ? parseFloat(rawA) / 100 : parseFloat(rawA);
+          if (!(a >= 0.5)) return false;
+          const c = parseFloat(m[2]);
+          return m[1] ? c <= 0.04 : c <= 7;
+        }
+        // oklab(L a b [/ alpha]) or lab(L a b [/ alpha])
+        m = bg.match(/^(ok)?lab\(\s*[0-9.%-]+\s+([0-9.%-]+)\s+([0-9.%-]+)(?:\s*\/\s*([0-9.%]+))?\s*\)$/i);
+        if (m) {
+          const rawA = m[4];
+          const a = rawA === undefined ? 1 : rawA.endsWith('%') ? parseFloat(rawA) / 100 : parseFloat(rawA);
+          if (!(a >= 0.5)) return false;
+          const chroma = Math.hypot(parseFloat(m[2]), parseFloat(m[3]));
+          return m[1] ? chroma <= 0.04 : chroma <= 7;
+        }
+        // color(srgb r g b [/ alpha]) or color(display-p3 r g b [/ alpha])
+        m = bg.match(/^color\(\s*[a-z0-9-]+\s+([0-9.-]+)\s+([0-9.-]+)\s+([0-9.-]+)(?:\s*\/\s*([0-9.%]+))?\s*\)$/i);
+        if (m) {
+          const rawA = m[4];
+          const a = rawA === undefined ? 1 : rawA.endsWith('%') ? parseFloat(rawA) / 100 : parseFloat(rawA);
+          if (!(a >= 0.5)) return false;
+          const r = parseFloat(m[1]), g = parseFloat(m[2]), b = parseFloat(m[3]);
+          return Math.max(r, g, b) - Math.min(r, g, b) <= 0.1;
+        }
+        return false;
+      }
+
+      function parseNeutralOpaqueBg(el) {
+        if (!el || typeof root.getComputedStyle !== 'function') return null;
+        if (el.shadowRoot) return null;
+        if (el.hasAttribute(OWNED_ATTR) || el.hasAttribute('data-ag-cny27-card') || el.hasAttribute('data-ag-cny27-shell')) return null;
+        if (el.matches?.('button, a, input, textarea, select, pre, code, img, svg, canvas, kbd, blockquote, table, tr, td, th, [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"], [data-ag-pulse-bar], [id^="ag-pulse"], [data-ag-pulse-settings-panel], [data-ag-pulse-dashboard-frame], [data-ag-pulse-turn-footer]')) return null;
+        if (el.closest?.('[role="dialog"], [role="menu"], [role="listbox"], [data-ag-cny27-card], [data-ag-pulse-bar], [id^="ag-pulse"], [data-ag-pulse-settings-panel], [data-ag-pulse-dashboard-frame]')) return null;
+        const cs = root.getComputedStyle(el);
+        if (el.hasAttribute('data-ag-cny27-surface')) return cs;
+        if (isNeutralColorString(cs.backgroundColor || '')) return cs;
+        const img = cs.backgroundImage || '';
+        if (img.startsWith('linear-gradient(') &&
+            /(?:rgb\(\s*(?:2[3-5]\d|[0-4]\d)\s*,\s*(?:2[3-5]\d|[0-4]\d)\s*,\s*(?:2[3-5]\d|[0-4]\d)|oklch\(\s*0?\.\d+\s+0(?:\.0[0-3]\d*)?\s|color\(srgb\s+(?:0\.9|1\b|0\.[01]))/i.test(img)) {
+          return cs;
+        }
+        return null;
+      }
+
+      function clearOrnaments() {
+        uiResize?.disconnect();
+        uiResize = null;
+        backdrop?.remove();
+        frameEl?.remove();
+        sideOrnament?.remove();
+        backdrop = frameEl = skyCanvas = skyCtx = sideOrnament = null;
+        mainEl = sideEl = null;
+        skyW = skyH = 0;
+        skyGutter = 0;
+        frameTop = 0;
+        skyDirty = false;
+        for (const el of tagged) {
+          try {
+            el.removeAttribute('data-ag-cny27-ui');
+            el.removeAttribute('data-ag-cny27-ui-pos');
+            el.removeAttribute('data-ag-cny27-surface');
+          } catch {}
+        }
+        tagged.clear();
+      }
+
+      function clearAll() {
+        clearOrnaments();
+        themeOnly = false;
+        try {
+          doc.documentElement?.removeAttribute('data-ag-cny27-full-ui');
+          doc.documentElement?.removeAttribute('data-ag-cny27-ui-state');
+        } catch {}
+      }
+
+      function syncSkySize() {
+        const host = frameEl || backdrop;
+        if (!skyCanvas || !host) return;
+        const w = host.clientWidth || 0;
+        const h = host.clientHeight || 0;
+        if (!w || !h) return;
+        const dpr = Math.min(1.5, root.devicePixelRatio || 1);
+        if (w === skyW && h === skyH && dpr === skyDpr) return;
+        skyW = w;
+        skyH = h;
+        skyDpr = dpr;
+        skyCanvas.width = Math.max(1, Math.round(w * dpr));
+        skyCanvas.height = Math.max(1, Math.round(h * dpr));
+        skyCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function mountBackdrop(targetMain, targetTop = 0) {
+        if (mainEl === targetMain && backdrop?.isConnected && frameEl?.isConnected) {
+          if (frameTop !== targetTop) {
+            frameTop = targetTop;
+            frameEl.style.top = targetTop + 'px';
+          }
+          return;
+        }
+        backdrop?.remove();
+        frameEl?.remove();
+        uiResize?.disconnect();
+        uiResize = null;
+        mainEl = targetMain;
+        frameTop = targetTop;
+        if (!mainEl) return;
+        const pos = root.getComputedStyle(mainEl).position;
+        if (pos === 'static') mark(mainEl, 'data-ag-cny27-ui-pos', 'static');
+
+        // Base warm paper / night ink layer sits behind content.
+        backdrop = doc.createElement('div');
+        backdrop.className = 'ag-cny27-ui-backdrop';
+        backdrop.setAttribute(OWNED_ATTR, '1');
+        backdrop.setAttribute('data-ag-i18n-ignore', '1');
+        backdrop.setAttribute('aria-hidden', 'true');
+        backdrop.contentEditable = 'false';
+        const paper = doc.createElement('div');
+        paper.className = 'ag-cny27-ui-paper';
+        backdrop.appendChild(paper);
+        mainEl.appendChild(backdrop);
+
+        // Click-through decorative frame stays visible above inner containers
+        // (using multiply/screen blend on the watermark and margin-only lanterns).
+        frameEl = doc.createElement('div');
+        frameEl.className = 'ag-cny27-ui-frame';
+        frameEl.style.top = frameTop + 'px';
+        frameEl.setAttribute(OWNED_ATTR, '1');
+        frameEl.setAttribute('data-ag-i18n-ignore', '1');
+        frameEl.setAttribute('aria-hidden', 'true');
+        frameEl.contentEditable = 'false';
+        for (const cls of ['moon', 'eave']) {
+          const n = doc.createElement('div');
+          n.className = 'ag-cny27-ui-' + cls;
+          frameEl.appendChild(n);
+        }
+        for (const corner of ['tl', 'tr', 'bl', 'br']) {
+          const c = doc.createElement('div');
+          c.className = 'ag-cny27-ui-corner ag-cny27-ui-c-' + corner;
+          frameEl.appendChild(c);
+        }
+        skyCanvas = doc.createElement('canvas');
+        skyCanvas.className = 'ag-cny27-ui-sky';
+        skyCtx = skyCanvas.getContext('2d');
+        frameEl.appendChild(skyCanvas);
+
+        mainEl.appendChild(frameEl);
+        if (typeof root.ResizeObserver === 'function') {
+          uiResize = new root.ResizeObserver(syncSkySize);
+          uiResize.observe(frameEl);
+        }
+        syncSkySize();
+      }
+
+      function mountSidebarOrnament(targetSide) {
+        if (sideEl === targetSide && sideOrnament?.isConnected) return;
+        sideOrnament?.remove();
+        sideEl = targetSide;
+        if (!sideEl) return;
+        const pos = root.getComputedStyle(sideEl).position;
+        if (pos === 'static') mark(sideEl, 'data-ag-cny27-ui-pos', 'static');
+        sideOrnament = doc.createElement('div');
+        sideOrnament.className = 'ag-cny27-sidebar-ornament';
+        sideOrnament.setAttribute(OWNED_ATTR, '1');
+        sideOrnament.setAttribute('data-ag-i18n-ignore', '1');
+        sideOrnament.setAttribute('aria-hidden', 'true');
+        sideOrnament.contentEditable = 'false';
+        sideEl.appendChild(sideOrnament);
+      }
+
+      function isStructuralContainer(el) {
+        if (!el || el.nodeType !== 1 || el.hasAttribute(OWNED_ATTR)) return false;
+        if (el.matches?.('script, style, link, meta, svg, canvas, img, video, audio, p, pre, code, span, a, button, input, textarea, select, kbd, h1, h2, h3, h4, h5, h6, ul, ol, li, table, blockquote, hr, [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"]')) {
+          return false;
+        }
+        return true;
+      }
+
+      function scan(activeCard, force = false) {
+        if (!config.enabled || config.fullUiEnabled === false) {
+          clearAll();
+          return;
+        }
+        if (!activeCard) {
+          // Non-composer screens (Customizations, plugin details, settings)
+          // keep the palette but drop ornaments that referenced the old card.
+          if (!themeOnly) {
+            clearOrnaments();
+            themeOnly = true;
+          }
+          doc.documentElement?.setAttribute('data-ag-cny27-full-ui', '1');
+          doc.documentElement?.setAttribute('data-ag-cny27-ui-state', state);
+          return;
+        }
+        themeOnly = false;
+        if (typeof root.getComputedStyle !== 'function' || typeof activeCard.getBoundingClientRect !== 'function') return;
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (!force && now - lastScan < 450 && backdrop?.isConnected && frameEl?.isConnected) return;
+        lastScan = now;
+
+        const vw = root.innerWidth || doc.documentElement?.clientWidth || 0;
+        const vh = root.innerHeight || doc.documentElement?.clientHeight || 0;
+        if (vw < 240 || vh < 240) return;
+
+        doc.documentElement.setAttribute('data-ag-cny27-full-ui', '1');
+        doc.documentElement.setAttribute('data-ag-cny27-ui-state', state);
+
+        // 1. Walk UP from activeCard (works at ANY React provider nesting depth!)
+        //    to discover sibling sidebar, titlebar, mainPane, and full-viewport root.
+        const minPaneH = Math.max(300, vh * 0.55);
+        let foundSide = null, foundTitle = null, foundMain = null, fallbackMain = null, foundRoot = null;
+
+        const inspectBranchForRole = (branch, role) => {
+          const bq = [[branch, 0]];
+          let seen = 0;
+          while (bq.length && seen < 24) {
+            const [node, depth] = bq.shift();
+            seen += 1;
+            if (!isStructuralContainer(node) || node.contains(activeCard) || activeCard.contains(node)) continue;
+            const r = node.getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            if (role === 'sidebar' && r.left <= 24 && r.width >= 140 && r.width <= Math.min(440, vw * 0.42) && r.height >= minPaneH) {
+              return node;
+            }
+            if (role === 'titlebar' && r.top <= 8 && r.height >= 24 && r.height <= 68 && r.width >= vw * 0.45) {
+              return node;
+            }
+            if (depth < 3 && node.children) {
+              for (let i = 0; i < node.children.length; i++) bq.push([node.children[i], depth + 1]);
+            }
+          }
+          return null;
+        };
+
+        const chain = [];
+        for (let el = activeCard.parentElement; el && el !== doc.body && el !== doc.documentElement; el = el.parentElement) {
+          chain.push(el);
+          const parent = el.parentElement;
+          const r = el.getBoundingClientRect();
+          if (r.width >= vw - 8 && r.height >= vh - 8 && r.left <= 4 && r.top <= 4) {
+            foundRoot = el;
+          }
+          if (parent && parent !== doc.documentElement && parent.children) {
+            for (let i = 0; i < parent.children.length; i++) {
+              const sib = parent.children[i];
+              if (sib === el) continue;
+              if (!foundSide) {
+                const s = inspectBranchForRole(sib, 'sidebar');
+                if (s) foundSide = s;
+              }
+              if (!foundTitle && sib !== foundSide) {
+                const t = inspectBranchForRole(sib, 'titlebar');
+                if (t) foundTitle = t;
+              }
+            }
+          }
+        }
+
+        // Semantic fallback for sidebar/titlebar if nested separately.
+        if (!foundSide) {
+          for (const el of doc.querySelectorAll('aside, nav, [role="navigation"]')) {
+            if (el.contains(activeCard) || activeCard.contains(el) || el.hasAttribute(OWNED_ATTR)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.left <= 24 && r.width >= 140 && r.width <= Math.min(440, vw * 0.42) && r.height >= minPaneH) {
+              foundSide = el;
+              break;
+            }
+          }
+        }
+        if (!foundTitle) {
+          for (const el of doc.querySelectorAll('header, [role="banner"]')) {
+            if (el.contains(activeCard) || el === foundSide || el.hasAttribute(OWNED_ATTR)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.top <= 8 && r.height >= 24 && r.height <= 68 && r.width >= vw * 0.45) {
+              foundTitle = el;
+              break;
+            }
+          }
+        }
+
+        // 2. Pick mainPane from the ancestor chain above activeCard.
+        const sideRight = foundSide ? foundSide.getBoundingClientRect().right : 0;
+        const titleBottom = foundTitle ? foundTitle.getBoundingClientRect().bottom : 0;
+        for (let i = 0; i < chain.length; i++) {
+          const el = chain[i];
+          if (el === foundRoot || el === foundSide || el === foundTitle) continue;
+          const r = el.getBoundingClientRect();
+          if (r.height < minPaneH) continue;
+          if (foundSide && r.left >= Math.max(100, sideRight - 14) && r.width >= Math.max(260, vw * 0.25)) {
+            foundMain = el;
+          } else if (r.width >= Math.max(300, vw * 0.5) && r.top >= titleBottom - 4 && r.top <= 80) {
+            fallbackMain = el;
+          }
+        }
+        foundMain = foundMain || fallbackMain;
+
+        // Clean stale tags from elements that changed role or disconnected.
+        const keep = new Set();
+        const applyRole = (el, attr, val) => {
+          if (!el) return;
+          keep.add(el);
+          mark(el, attr, val);
+        };
+
+        // The transcript column is the composer's own width; ambient lanterns
+        // may only use the empty gutters outside it. A side panel shrinks one
+        // gutter, so the minimum of the two keeps both lanes clear.
+        skyGutter = 0;
+        frameTop = 0;
+        if (foundMain) {
+          const mainRect = foundMain.getBoundingClientRect();
+          const cardRect = activeCard.getBoundingClientRect();
+          if (mainRect.width > 0 && cardRect.width > 0) {
+            skyGutter = Math.max(0, Math.min(cardRect.left - mainRect.left, mainRect.right - cardRect.right) - 24);
+          }
+          // Some builds place the titlebar inside the main pane. Keep the
+          // ornament's eave and watermark below it instead of over the chrome.
+          if (foundTitle) {
+            frameTop = Math.max(0, Math.round(foundTitle.getBoundingClientRect().bottom - mainRect.top));
+          }
+        }
+        applyRole(foundRoot, 'data-ag-cny27-ui', 'root');
+        applyRole(foundTitle, 'data-ag-cny27-ui', 'titlebar');
+        applyRole(foundSide, 'data-ag-cny27-ui', 'sidebar');
+        applyRole(foundMain, 'data-ag-cny27-ui', 'main');
+        // Also clear intermediate full-viewport neutral wrappers above foundMain.
+        if (foundMain) {
+          for (let el = foundMain.parentElement; el && el !== doc.body && el !== doc.documentElement; el = el.parentElement) {
+            if (el === foundRoot || el === foundTitle || el === foundSide) continue;
+            if (parseNeutralOpaqueBg(el)) applyRole(el, 'data-ag-cny27-surface', 'canvas');
+          }
+        }
+
+        // 3. Deep-harmonize neutral opaque wrappers inside main, sidebar & titlebar.
+        const harmonizeTree = (rootContainer, surfaceKind, maxDepth, maxNodes, minWRatio, minHRatio) => {
+          if (!rootContainer) return;
+          const baseRect = rootContainer.getBoundingClientRect();
+          const q = [];
+          for (let i = 0; i < rootContainer.children.length; i++) q.push([rootContainer.children[i], 1]);
+          let inspected = 0;
+          while (q.length && inspected < maxNodes) {
+            const [el, depth] = q.shift();
+            if (!isStructuralContainer(el)) continue;
+            if (el === activeCard || el.hasAttribute('data-ag-cny27-shell')) continue;
+            inspected += 1;
+            const cs = parseNeutralOpaqueBg(el);
+            if (cs) {
+              const r = el.getBoundingClientRect();
+              const sticky = cs.position === 'sticky' || cs.position === 'fixed';
+              if (surfaceKind === 'canvas' && sticky && r.width >= baseRect.width * 0.4 && r.height <= 110) {
+                applyRole(el, 'data-ag-cny27-surface', 'frosted');
+              } else if (r.width >= baseRect.width * minWRatio && r.height >= baseRect.height * minHRatio) {
+                applyRole(el, 'data-ag-cny27-surface', surfaceKind);
+              }
+            }
+            if (depth < maxDepth && el.children) {
+              for (let i = 0; i < el.children.length; i++) q.push([el.children[i], depth + 1]);
+            }
+          }
+        };
+
+        if (foundMain) {
+          // Clear EVERY neutral opaque ancestor between activeCard and foundMain (no depth limit).
+          for (let el = activeCard.parentElement; el && el !== foundMain; el = el.parentElement) {
+            const cs = parseNeutralOpaqueBg(el);
+            if (!cs) continue;
+            const kind = cs.position === 'sticky' || cs.position === 'fixed' ? 'frosted' : 'canvas';
+            applyRole(el, 'data-ag-cny27-surface', kind);
+          }
+          harmonizeTree(foundMain, 'canvas', 12, 220, 0.45, 0.22);
+        }
+        harmonizeTree(foundSide, 'sidebar-inner', 10, 120, 0.65, 0.25);
+        harmonizeTree(foundTitle, 'titlebar-inner', 6, 48, 0.35, 0.5);
+
+        for (const el of [...tagged]) {
+          if (!keep.has(el) || !el.isConnected) {
+            try {
+              el.removeAttribute('data-ag-cny27-ui');
+              el.removeAttribute('data-ag-cny27-ui-pos');
+              el.removeAttribute('data-ag-cny27-surface');
+            } catch {}
+            tagged.delete(el);
+          }
+        }
+
+        mountBackdrop(foundMain, frameTop);
+        mountSidebarOrnament(foundSide);
+      }
+
+      function draw(dt, intensity, time, bloom) {
+        if (!skyCtx || !skyW || !skyH) return;
+        const allowSky = config.enabled && config.fullUiEnabled !== false &&
+          config.fullUiAmbientLanterns !== false && config.sparksEnabled !== false &&
+          !motion.matches && skyW >= 540 && skyGutter >= 80;
+        if (!allowSky) {
+          if (skyDirty) {
+            skyCtx.clearRect(0, 0, skyW, skyH);
+            skyDirty = false;
+          }
+          return;
+        }
+        skyCtx.clearRect(0, 0, skyW, skyH);
+        skyDirty = true;
+        const lightMode = doc.documentElement.getAttribute('data-ag-cny27-theme') === 'light';
+        const baseAlpha = lightMode ? 0.46 : 0.78;
+        const pulse = Math.max(0, 1 - (time - bloom) * 1.15);
+        const speedMul = 1 + intensity * 0.45;
+        for (let i = 0; i < skyLanterns.length; i++) {
+          const item = skyLanterns[i];
+          item.phase = (item.phase + dt * item.speed * speedMul) % 1;
+          const p = item.phase;
+          const fade = Math.min(1, p * 6.5, (1 - p) * 5.2);
+          if (fade <= 0.01) continue;
+          const lane = 12 + skyGutter * item.u;
+          const marginX = item.side < 0 ? lane : skyW - lane;
+          const x = marginX + Math.sin(time * 0.72 + i * 2.1) * item.sway * 0.6;
+          const y = skyH * (0.92 - p * 0.82);
+          const s = item.size * (0.85 + 0.25 * (1 - p));
+          const alpha = fade * baseAlpha * (0.72 + 0.28 * intensity + 0.22 * pulse);
+          blit(skyCtx, sprites.orange, x, y, 13 * s, alpha * (lightMode ? 0.34 : 0.48));
+          skyCtx.save();
+          skyCtx.globalAlpha = Math.min(1, alpha);
+          skyCtx.translate(x, y);
+          skyCtx.beginPath();
+          skyCtx.moveTo(-4.4 * s, -5.8 * s);
+          skyCtx.quadraticCurveTo(0, -7.2 * s, 4.4 * s, -5.8 * s);
+          skyCtx.lineTo(3.2 * s, 4.2 * s);
+          skyCtx.quadraticCurveTo(0, 5.2 * s, -3.2 * s, 4.2 * s);
+          skyCtx.closePath();
+          skyCtx.fillStyle = lightMode ? '#d96b27' : '#ff9838';
+          skyCtx.fill();
+          skyCtx.fillStyle = '#fff5c8';
+          skyCtx.fillRect(-1.5 * s, 0.8 * s, 3 * s, 2.4 * s);
+          skyCtx.restore();
+        }
+      }
+
+      function syncState(next) {
+        if (config.enabled && config.fullUiEnabled !== false) {
+          doc.documentElement?.setAttribute('data-ag-cny27-ui-state', next);
+        }
+      }
+
+      return { scan, draw, syncState, clearAll };
+    }
+
+    const fullUi = createFullUi();
+
     function layer(parent, name, tag = 'div') {
       const node = doc.createElement(tag);
       node.className = 'ag-cny27-' + name;
@@ -1444,6 +1939,7 @@
       // outside edge, without participating in the host's flex layout.
       frieze = layer(card, 'frieze');
       frieze.setAttribute(OWNED_ATTR, '1');
+      frieze.setAttribute('data-ag-i18n-ignore', '1');
       frieze.setAttribute('aria-hidden', 'true');
       frieze.contentEditable = 'false';
       parade = layer(frieze, 'parade');
@@ -1457,6 +1953,13 @@
       return { embers: layer(parade, 'embers', 'canvas'), walkers };
     }
 
+    const SPRING_FESTIVALS = [
+      Date.UTC(2027, 1, 6),
+      Date.UTC(2028, 0, 26),
+      Date.UTC(2029, 1, 13),
+      Date.UTC(2030, 1, 3),
+      Date.UTC(2031, 0, 23),
+    ];
     function updateTablet(force = false) {
       const now = Date.now();
       if (!force && now < nextTabletAt) return;
@@ -1465,31 +1968,56 @@
       const bj = now + 8 * 3600000;
       const bjDay = Math.floor(bj / day);
       nextTabletAt = (bjDay + 1) * day - 8 * 3600000;
-      const days = Date.UTC(2027, 1, 6) / day - bjDay;
+      let targetDay = SPRING_FESTIVALS[SPRING_FESTIVALS.length - 1] / day;
+      for (let i = 0; i < SPRING_FESTIVALS.length; i++) {
+        const festivalDay = SPRING_FESTIVALS[i] / day;
+        // Keep festive greeting through Lantern Festival (Day 15, +14 days), then count down to next year.
+        if (bjDay <= festivalDay + 14) {
+          targetDay = festivalDay;
+          break;
+        }
+      }
+      const days = targetDay - bjDay;
       const label = days > 0 ? String(days) : days === 0 ? '新春大吉' : '喜气洋洋';
       if (tablet.firstElementChild.dataset.value === label) return;
       tablet.firstElementChild.dataset.value = label;
       tablet.toggleAttribute('data-counting', days > 0);
     }
 
-    const OBSTRUCT_SEL = 'p, pre, li, code, a, button, input, textarea, [role="button"], [role="menu"], [role="dialog"], [role="listbox"], [contenteditable="true"]';
-    function occupied(x, y) {
+    const POPUP_SEL = '[role="menu"], [role="dialog"], [role="listbox"]';
+    const CONTROL_SEL = 'a, button, input, textarea, [role="button"], [contenteditable="true"]';
+    const PROSE_SEL = 'p, pre, li, code, table, blockquote, figure, img, video';
+    // Returns 0 (clear) or 2 (anything the user needs to read or click).
+    function obstructionLevel(x, y) {
       const hit = doc.elementFromPoint(x, y);
-      if (!hit) return false;
+      if (!hit) return 0;
+      if (hit.closest?.('[data-ag-cny27-owned="1"]')) return 0;
       const cached = hitCache.get(hit);
       if (cached !== undefined) return cached;
-      let busy = false;
+      let level = 0;
       if (!hit.contains(card)) {
-        if (hit.closest(OBSTRUCT_SEL)) {
-          busy = true;
+        if (hit.closest(POPUP_SEL)) {
+          level = 2;
         } else {
-          for (let n = hit.firstChild; n; n = n.nextSibling) {
-            if (n.nodeType === 3 && n.length) { busy = true; break; }
+          const ctrl = hit.closest(CONTROL_SEL);
+          if (ctrl) {
+            // Any real control wins over decoration, including small toolbar
+            // icon buttons; a 24px button is still something the user must see.
+            level = 2;
+          } else if (hit.closest(PROSE_SEL)) {
+            level = 2;
+          } else {
+            for (let n = hit.firstChild; n; n = n.nextSibling) {
+              if (n.nodeType === 3 && n.nodeValue && n.nodeValue.trim().length) { level = 2; break; }
+            }
           }
         }
       }
-      hitCache.set(hit, busy);
-      return busy;
+      hitCache.set(hit, level);
+      return level;
+    }
+    function occupied(x, y) {
+      return obstructionLevel(x, y) >= 2;
     }
 
     function garlandFits(box) {
@@ -1509,44 +2037,55 @@
       return true;
     }
 
+    function setObstructed(node, level) {
+      const next = level > 0 ? 'hard' : '';
+      const prev = node.getAttribute('data-obstructed') || '';
+      if (prev === next) return false;
+      if (next) node.setAttribute('data-obstructed', next);
+      else node.removeAttribute('data-obstructed');
+      return !next;
+    }
+
     function checkClearance() {
-      // Yield either end independently when the last message, attachment
-      // controls or a popup scrolls under the art. Only inspect hit geometry.
+      // Yield either end independently as soon as text, media, a control or a
+      // popup approaches the art; readability always beats showing the street.
       if (!frieze || doc.hidden) return;
       lastProbe = performance.now();
       hitCache.clear();
-      let crowded = false;
+      let maxSideLevel = 0;
       let revealed = false;
       const west = parade.getBoundingClientRect();
       const east = garden.getBoundingClientRect();
       for (const [side, box] of [[parade, west], [garden, east]]) {
-        let blocked = box.top < 0;
-        const y0 = box.bottom - 10, y1 = box.top + 14;
-        for (let x = box.left + 12; !blocked && x < box.right; x += 48) {
-          if (occupied(x, y0) || occupied(x, y1)) blocked = true;
+        let level = box.top < 0 ? 2 : 0;
+        if (!config.friezeAlwaysVisible) {
+          const y0 = box.bottom - 10, y1 = box.top + 14;
+          for (let x = box.left + 12; level < 2 && x < box.right; x += 48) {
+            level = Math.max(level, obstructionLevel(x, y0), obstructionLevel(x, y1));
+          }
+        } else {
+          // Even in always-visible mode, respect actual popups/menus/dialogs.
+          const y0 = box.bottom - 10, y1 = box.top + 14;
+          for (let x = box.left + 12; level < 2 && x < box.right; x += 48) {
+            const h0 = doc.elementFromPoint(x, y0), h1 = doc.elementFromPoint(x, y1);
+            if (h0?.closest?.(POPUP_SEL) || h1?.closest?.(POPUP_SEL)) level = 2;
+          }
         }
-        const was = side.hasAttribute('data-obstructed');
-        if (was !== blocked) {
-          side.toggleAttribute('data-obstructed', blocked);
-          if (!blocked) revealed = true;
-        }
+        if (setObstructed(side, level)) revealed = true;
         if (side === garden) {
           const fits = garlandFits(box);
-          garland.place(!blocked && fits, !fits);
+          garland.place(level < 2 && fits, !fits);
         }
-        crowded ||= blocked;
+        maxSideLevel = Math.max(maxSideLevel, level);
       }
-      if (!crowded && east.left > west.right) {
+      let midLevel = maxSideLevel;
+      if (midLevel < 2 && !config.friezeAlwaysVisible && east.left > west.right) {
         const y0 = west.bottom - 10, y1 = west.top + 14;
-        for (let x = west.right + 10; !crowded && x < east.left; x += 40) {
-          if (occupied(x, y0) || occupied(x, y1)) crowded = true;
+        for (let x = west.right + 10; midLevel < 2 && x < east.left; x += 40) {
+          midLevel = Math.max(midLevel, obstructionLevel(x, y0), obstructionLevel(x, y1));
         }
       }
-      const wasMid = passage.hasAttribute('data-obstructed');
-      if (wasMid !== crowded) {
-        passage.toggleAttribute('data-obstructed', crowded);
-        if (!crowded) revealed = true;
-      }
+      if (setObstructed(passage, midLevel)) revealed = true;
       hitCache.clear();
       if (revealed) scene?.reveal();
     }
@@ -1557,6 +2096,7 @@
       state = next;
       stage.dataset.state = next;
       stage.toggleAttribute('data-busy', next === 'thinking');
+      fullUi.syncState(next);
       litState();
       if (duration) timer = setTimeout(() => transition('idle'), duration);
     }
@@ -1643,9 +2183,24 @@
       const height = Math.min(cut, 82, Math.round(span / 2.8));
       const width = Math.min(span, Math.round(height * (span < 295 ? 3.55 : 10.9)), 520);
       const marketWidth = width < 295 ? width : Math.round(width * .355);
-      // New chats have a workspace selector inside the shell, above the
-      // card. Rise by the actual in-flow header height, never by popup size.
-      const above = shell ? (box.top-shell.getBoundingClientRect().top)*h/box.height : 0;
+      // New chats have a workspace selector inside the shell or as an in-flow
+      // strip right above it. Rise by the actual header height, never by popups.
+      let above = shell ? (box.top - shell.getBoundingClientRect().top) * h / box.height : 0;
+      if (above < 16) {
+        const hostEl = shell || card;
+        const prev = hostEl?.previousElementSibling;
+        if (prev && typeof prev.getBoundingClientRect === 'function' && typeof root.getComputedStyle === 'function') {
+          const prevPos = root.getComputedStyle(prev).position;
+          if (prevPos !== 'absolute' && prevPos !== 'fixed') {
+            const pr = prev.getBoundingClientRect();
+            const gap = box.top - pr.bottom;
+            if (pr.height >= 18 && pr.height <= 44 && gap >= -2 && gap <= 14 &&
+                prev.querySelector?.('button, [role="button"]')) {
+              above = (box.top - pr.top) * h / box.height;
+            }
+          }
+        }
+      }
       const shelf = above >= 16 ? Math.round(above) : 0;
       const next = [w, h, cut, shelf, root.devicePixelRatio].join('/');
       if (dims !== next) {
@@ -1717,10 +2272,14 @@
       changes?.disconnect();
       resize?.disconnect();
       scene?.destroy();
+      fullUi.clearAll();
       stage?.remove();
       frieze?.remove();
       shell?.removeAttribute('data-ag-cny27-shell');
       card?.removeAttribute('data-ag-cny27-card');
+      try {
+        doc.querySelectorAll('[data-ag-cny27-unclip]').forEach(el => el.removeAttribute('data-ag-cny27-unclip'));
+      } catch {}
       shell = frieze = tablet = parade = garden = garland = passage = null;
       panelRef = modelRef = textRange = null;
       lastText = null;
@@ -1757,10 +2316,26 @@
       shell = card.closest('.surface-composer');
       if (shell === card) shell = null;
       shell?.setAttribute('data-ag-cny27-shell', '');
+      // Unclip tight non-scrolling composer dock wrappers that would slice the 56px rim frieze.
+      if (typeof root.getComputedStyle === 'function' && typeof card.getBoundingClientRect === 'function') {
+        const cardH = card.getBoundingClientRect().height || 0;
+        let cur = (shell || card).parentElement;
+        for (let i = 0; i < 6 && cur && cur !== doc.body && cur !== doc.documentElement; i++, cur = cur.parentElement) {
+          const cs = root.getComputedStyle(cur);
+          if (cs.overflowY === 'auto' || cs.overflowY === 'scroll' || cs.overflowX === 'auto' || cs.overflowX === 'scroll') break;
+          const r = cur.getBoundingClientRect();
+          if (r.height > cardH + 140) break;
+          if (cs.overflowY === 'hidden' || cs.overflowX === 'hidden' || cs.overflow === 'hidden' ||
+              cs.overflowY === 'clip' || cs.overflowX === 'clip') {
+            cur.setAttribute('data-ag-cny27-unclip', '1');
+          }
+        }
+      }
       const positioned = getComputedStyle(card).position !== 'static';
       card.setAttribute('data-ag-cny27-card', positioned ? 'positioned' : 'static');
       stage = layer(card, 'stage');
       stage.setAttribute(OWNED_ATTR, '1');
+      stage.setAttribute('data-ag-i18n-ignore', '1');
       stage.setAttribute('aria-hidden', 'true');
       stage.contentEditable = 'false';
       stage.dataset.state = 'idle';
@@ -1769,7 +2344,7 @@
       layer(painting, 'eaves');
       stall = layer(painting, 'market');
       const { embers, walkers } = createFrieze();
-      scene = createProcession(layer(painting, 'sparks', 'canvas'), motion, embers, garland, walkers, sprites);
+      scene = createProcession(layer(painting, 'sparks', 'canvas'), motion, embers, garland, walkers, sprites, fullUi);
       layer(stage, 'rail');
       resize = new ResizeObserver(fit);
       resize.observe(stage);
@@ -1809,8 +2384,12 @@
       }
       const reset = switched || card !== next || (next && (!stage?.isConnected || !frieze?.isConnected));
       if (reset) mount(next);
-      if (!card) return;
       syncTheme();
+      if (!card) {
+        fullUi.scan(null, true);
+        return;
+      }
+      fullUi.scan(card, reset);
       editor = card.querySelector(EDITOR);
       const tools = card.querySelector(FOOTER);
       if (footer !== tools) {
@@ -1825,17 +2404,19 @@
       observeThinking();
     }
     function poll() {
-      if (destroyed || !config.enabled || doc.hidden) return;
+      if (destroyed || doc.hidden) return;
       if (leaseMs > 0 && performance.now() > leaseDeadline) {
         api.destroy();
         return;
       }
+      if (!config.enabled) return;
       if (!card?.isConnected || !stage?.isConnected || !frieze?.isConnected ||
           conversationOf(card) !== conversation) {
         refresh(true);
         return;
       }
       syncTheme();
+      fullUi.scan(card, false);
       readLevel(false);
       updateTablet(false);
       observeThinking();
@@ -1843,10 +2424,17 @@
     }
     function syncConfig(next = {}) {
       const toggle = config.contextMeterEnabled;
+      const fullUiToggle = config.fullUiEnabled;
+      const friezeToggle = config.friezeAlwaysVisible;
       Object.assign(config, next);
       if (config.enabled) {
         refresh(true);
+        if (fullUiToggle !== config.fullUiEnabled) {
+          fullUi.scan(card, true);
+        }
+        if (friezeToggle !== config.friezeAlwaysVisible) checkClearance();
         if (toggle !== config.contextMeterEnabled) showLevel(pct, true);
+        else litState();
       } else {
         release();
         doc.documentElement.removeAttribute('data-ag-cny27-theme');
@@ -1882,8 +2470,12 @@
       }
       refresh(true);
     };
+    const onResize = () => {
+      checkClearance();
+      if (card) fullUi.scan(card, true);
+    };
     const listeners = { input: onInput, click: onClick, keydown: onKey, scroll: onScroll, visibilitychange: onVisibility };
-    root.addEventListener('resize', checkClearance);
+    root.addEventListener('resize', onResize);
     for (const [name, handler] of Object.entries(listeners)) doc.addEventListener(name, handler, true);
     refresh(true);
     const interval = setInterval(poll, 520);
@@ -1937,7 +2529,7 @@
         clearInterval(interval);
         cancelAnimationFrame(scheduled);
         cancelAnimationFrame(textScheduled);
-        root.removeEventListener('resize', checkClearance);
+        root.removeEventListener('resize', onResize);
         for (const [name, handler] of Object.entries(listeners)) doc.removeEventListener(name, handler, true);
         release();
         style.remove();

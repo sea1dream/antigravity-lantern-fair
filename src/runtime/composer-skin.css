@@ -1,8 +1,14 @@
 /* The host owns layout, input focus, tool positions and popup stacking. */
+html[data-ag-cny27-theme] {
+  --cny-moon-art: url("/src/runtime/moon-city.webp");
+}
 .surface-composer[data-ag-cny27-shell] {
   background: transparent !important;
   box-shadow: none !important;
   border-color: transparent !important;
+  overflow: visible !important;
+}
+[data-ag-cny27-unclip="1"] {
   overflow: visible !important;
 }
 [data-ag-cny27-card="static"] { position: relative !important; }
@@ -83,7 +89,7 @@ html[data-ag-cny27-theme="light"] [data-ag-cny27-card] {
   top: 0;
 }
 .ag-cny27-sky, .ag-cny27-eaves {
-  background-image: url("/src/runtime/moon-city.webp");
+  background-image: var(--cny-moon-art);
   background-repeat: no-repeat;
 }
 .ag-cny27-sky {
@@ -307,4 +313,359 @@ html[data-ag-cny27-theme="light"] .ag-cny27-stage[data-filled] .ag-cny27-paintin
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Full-UI Lantern Fair extension: opt-in ambient framing without layout shifts. */
+html[data-ag-cny27-full-ui="1"] {
+  --cny-ui-bg: #15100f;
+  --cny-ui-main-bg: radial-gradient(ellipse at 78% 12%, #2b1d17 0%, #1a1311 46%, #130e0d 100%);
+  --cny-ui-sidebar-bg: linear-gradient(180deg, #1b1311 0%, #16100e 66%, #231612 100%);
+  --cny-ui-titlebar-bg: linear-gradient(90deg, #1b1311 0%, #221714 52%, #191210 100%);
+  --cny-ui-frosted: rgba(26, 19, 17, 0.84);
+  --cny-ui-ink: #f8e9d2;
+  --cny-ui-muted: #baa590;
+  --cny-ui-placeholder: #8f7965;
+  --cny-ui-sidebar: #1b1311;
+  --cny-ui-sidebar-2: #281b16;
+  --cny-ui-sidebar-muted: #211713;
+  --cny-ui-card: #241915;
+  --cny-ui-raised: #291d18;
+  --cny-ui-well: rgba(232, 156, 70, 0.075);
+  --cny-ui-selected: #36251c;
+  --cny-ui-secondary: rgba(232, 156, 70, 0.10);
+  --cny-ui-muted-bg: rgba(232, 156, 70, 0.065);
+  --cny-ui-on-accent: #29150e;
+  --cny-ui-glass: #201713;
+  --cny-ui-glass-highlight: rgba(255, 226, 182, 0.06);
+  --cny-ui-scrim: rgba(8, 5, 4, 0.55);
+  --cny-ui-focus: rgba(232, 156, 70, 0.35);
+  --cny-ui-home-glow: rgba(232, 156, 70, 0.14);
+  --cny-ui-rule: rgba(204, 144, 82, 0.24);
+  --cny-ui-accent: #e89c46;
+  --cny-ui-crimson: #c84224;
+  --cny-ui-hover: rgba(232, 156, 70, 0.12);
+  --cny-ui-active: rgba(200, 66, 36, 0.22);
+  --cny-ui-code-bg: rgba(36, 25, 21, 0.86);
+  --cny-ui-code-border: rgba(204, 144, 82, 0.24);
+  --cny-ui-kbd-bg: rgba(232, 156, 70, 0.12);
+  --cny-ui-kbd-border: rgba(214, 152, 86, 0.28);
+  --cny-ui-scroll-thumb: rgba(183, 147, 110, 0.32);
+  --cny-ui-scroll-hover: rgba(218, 152, 88, 0.56);
+  --cny-ui-selection: rgba(232, 156, 70, 0.28);
+  --cny-ui-corner: rgba(224, 165, 92, 0.34);
+  --cny-ui-eave: linear-gradient(90deg, transparent 4%, rgba(168, 76, 34, 0.55) 22%, rgba(234, 174, 92, 0.68) 50%, rgba(168, 76, 34, 0.55) 78%, transparent 96%);
+  --cny-ui-moon-opacity: 0.20;
+  --cny-ui-moon-blend: screen;
+  --cny-ui-moon-filter: saturate(1.06);
+  --cny-ui-grain-opacity: 0.16;
+  --cny-ui-warm-floor: radial-gradient(ellipse 68% 24% at 50% 100%, rgba(232, 126, 38, 0.16), transparent 76%);
+}
+html[data-ag-cny27-full-ui="1"][data-ag-cny27-theme="light"] {
+  --cny-ui-bg: #efe3cf;
+  --cny-ui-main-bg: radial-gradient(ellipse at 78% 12%, #fffcf5 0%, #fbf3e4 54%, #f4e6cf 100%);
+  --cny-ui-sidebar-bg: linear-gradient(180deg, #efe2cd 0%, #f5ebd9 62%, #ebd8bb 100%);
+  --cny-ui-titlebar-bg: linear-gradient(90deg, #ece0cb 0%, #f5ebd9 52%, #efe2cd 100%);
+  --cny-ui-frosted: rgba(251, 243, 228, 0.86);
+  --cny-ui-ink: #391f18;
+  --cny-ui-muted: #745a49;
+  --cny-ui-placeholder: #9a8069;
+  --cny-ui-sidebar: #f1e2ca;
+  --cny-ui-sidebar-2: #e7d3b6;
+  --cny-ui-sidebar-muted: #ecd9bf;
+  --cny-ui-card: #fffaf2;
+  --cny-ui-raised: #fffaf2;
+  --cny-ui-well: #efe1cb;
+  --cny-ui-selected: #ead1af;
+  --cny-ui-secondary: rgba(122, 78, 42, 0.10);
+  --cny-ui-muted-bg: rgba(122, 78, 42, 0.065);
+  --cny-ui-on-accent: #fff8ee;
+  --cny-ui-glass: #fdf7ec;
+  --cny-ui-glass-highlight: rgba(255, 255, 255, 0.72);
+  --cny-ui-scrim: rgba(38, 20, 12, 0.28);
+  --cny-ui-focus: rgba(180, 78, 34, 0.30);
+  --cny-ui-home-glow: rgba(182, 78, 34, 0.10);
+  --cny-ui-rule: rgba(168, 108, 54, 0.24);
+  --cny-ui-accent: #b64d21;
+  --cny-ui-crimson: #b3341d;
+  --cny-ui-hover: rgba(196, 114, 48, 0.11);
+  --cny-ui-active: rgba(182, 77, 33, 0.15);
+  --cny-ui-code-bg: rgba(242, 228, 203, 0.72);
+  --cny-ui-code-border: rgba(168, 108, 54, 0.26);
+  --cny-ui-kbd-bg: rgba(182, 114, 52, 0.10);
+  --cny-ui-kbd-border: rgba(168, 108, 54, 0.28);
+  --cny-ui-scroll-thumb: rgba(128, 95, 65, 0.30);
+  --cny-ui-scroll-hover: rgba(168, 82, 38, 0.48);
+  --cny-ui-selection: rgba(218, 134, 54, 0.24);
+  --cny-ui-corner: rgba(176, 102, 42, 0.36);
+  --cny-ui-eave: linear-gradient(90deg, transparent 4%, rgba(179, 77, 34, 0.45) 22%, rgba(216, 150, 67, 0.64) 50%, rgba(179, 77, 34, 0.45) 78%, transparent 96%);
+  --cny-ui-moon-opacity: 0.14;
+  --cny-ui-moon-blend: multiply;
+  --cny-ui-moon-filter: sepia(0.24) contrast(0.95);
+  --cny-ui-grain-opacity: 0.36;
+  --cny-ui-warm-floor: radial-gradient(ellipse 68% 22% at 50% 100%, rgba(226, 136, 48, 0.14), transparent 76%);
+}
+
+/* Antigravity publishes its palette as semantic custom properties. It writes
+   several of them inline, so !important is required to retint those tokens
+   without touching the host's DOM. Mapping the whole token set keeps native
+   controls, menus and generated components in the same palette as the street. */
+html[data-ag-cny27-full-ui="1"] {
+  --background: var(--cny-ui-bg) !important;
+  --content: var(--cny-ui-bg) !important;
+  --color-background: var(--cny-ui-bg) !important;
+  --foreground: var(--cny-ui-ink) !important;
+  --color-foreground: var(--cny-ui-ink) !important;
+  --sidebar: var(--cny-ui-sidebar) !important;
+  --color-sidebar: var(--cny-ui-sidebar) !important;
+  --sidebar-secondary: var(--cny-ui-sidebar-2) !important;
+  --color-sidebar-secondary: var(--cny-ui-sidebar-2) !important;
+  --sidebar-muted: var(--cny-ui-sidebar-muted) !important;
+  --color-sidebar-muted: var(--cny-ui-sidebar-muted) !important;
+  --shell: var(--cny-ui-bg) !important;
+  --onyx-frame: var(--cny-ui-bg) !important;
+  --card: var(--cny-ui-card) !important;
+  --color-card: var(--cny-ui-card) !important;
+  --onyx-raised: var(--cny-ui-raised) !important;
+  --onyx-key: var(--cny-ui-raised) !important;
+  --glass: var(--cny-ui-glass) !important;
+  --glass-border: var(--cny-ui-rule) !important;
+  --color-glass-border: var(--cny-ui-rule) !important;
+  --glass-highlight: var(--cny-ui-glass-highlight) !important;
+  --border: var(--cny-ui-rule) !important;
+  --color-border: var(--cny-ui-rule) !important;
+  --card-border: var(--cny-ui-rule) !important;
+  --color-card-border: var(--cny-ui-rule) !important;
+  --muted: var(--cny-ui-muted-bg) !important;
+  --color-muted: var(--cny-ui-muted-bg) !important;
+  --muted-foreground: var(--cny-ui-muted) !important;
+  --color-muted-foreground: var(--cny-ui-muted) !important;
+  --secondary: var(--cny-ui-secondary) !important;
+  --color-secondary: var(--cny-ui-secondary) !important;
+  --secondary-foreground: var(--cny-ui-ink) !important;
+  --color-secondary-foreground: var(--cny-ui-ink) !important;
+  --placeholder: var(--cny-ui-placeholder) !important;
+  --primary: var(--cny-ui-accent) !important;
+  --color-primary: var(--cny-ui-accent) !important;
+  --primary-foreground: var(--cny-ui-on-accent) !important;
+  --color-primary-foreground: var(--cny-ui-on-accent) !important;
+  --link: var(--cny-ui-accent) !important;
+  --color-link: var(--cny-ui-accent) !important;
+  --cta: var(--cny-ui-accent) !important;
+  --cta-foreground: var(--cny-ui-on-accent) !important;
+  --onyx-selected: var(--cny-ui-selected) !important;
+  --onyx-well: var(--cny-ui-well) !important;
+  --scrim: var(--cny-ui-scrim) !important;
+  --home-glow: var(--cny-ui-home-glow) !important;
+  --focus-ring-color: var(--cny-ui-focus) !important;
+  --editor-code-block-background: var(--cny-ui-code-bg) !important;
+  --editor-selection-background: var(--cny-ui-selection) !important;
+  --editor-comment-selection-background: var(--cny-ui-selection) !important;
+  --color-selection-background: var(--cny-ui-selection) !important;
+  --code-foreground: var(--cny-ui-accent) !important;
+}
+html[data-ag-cny27-full-ui="1"],
+html[data-ag-cny27-full-ui="1"] body {
+  background: var(--cny-ui-bg) !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui-pos="static"] {
+  position: relative !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="root"] {
+  background: var(--cny-ui-bg) !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="titlebar"] {
+  background: var(--cny-ui-titlebar-bg) !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="sidebar"] {
+  isolation: isolate;
+  background: transparent !important;
+  border-color: var(--cny-ui-rule) !important;
+}
+/* Let the sidebar's own paper gradient show instead of repainting every
+   sticky header, scroll pane and section wrapper as a flat sidebar color. */
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="sidebar"] .bg-sidebar {
+  background-color: transparent !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="main"] {
+  isolation: isolate;
+  background: transparent !important;
+  border-color: var(--cny-ui-rule) !important;
+  box-shadow: inset 0 0 0 1px var(--cny-ui-rule);
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-surface="canvas"],
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-surface="sidebar-inner"],
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-surface="titlebar-inner"] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-surface="frosted"] {
+  background-color: var(--cny-ui-frosted) !important;
+  backdrop-filter: blur(10px);
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="sidebar"] :is(button, a, [role="button"], [role="listitem"], [role="treeitem"]):hover {
+  background-color: var(--cny-ui-hover) !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="sidebar"] :is([aria-current="page"], [aria-selected="true"], [data-active="true"], [data-state="active"]) {
+  background-color: var(--cny-ui-active) !important;
+  box-shadow: inset 2px 0 0 var(--cny-ui-crimson);
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="titlebar"] :is(button, [role="button"]):hover {
+  background-color: var(--cny-ui-hover) !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="main"] blockquote {
+  border-left-color: var(--cny-ui-crimson) !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-ag-cny27-ui="main"] hr {
+  border-color: transparent !important;
+  background: var(--cny-ui-eave) !important;
+}
+html[data-ag-cny27-full-ui="1"] kbd {
+  background-color: var(--cny-ui-kbd-bg) !important;
+  border-color: var(--cny-ui-kbd-border) !important;
+}
+html[data-ag-cny27-full-ui="1"] ::selection {
+  background: var(--cny-ui-selection);
+}
+html[data-ag-cny27-full-ui="1"] ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+html[data-ag-cny27-full-ui="1"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-ag-cny27-full-ui="1"] ::-webkit-scrollbar-thumb {
+  background: var(--cny-ui-scroll-thumb);
+  border-radius: 999px;
+}
+html[data-ag-cny27-full-ui="1"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--cny-ui-scroll-hover);
+}
+/* Antigravity hides native gutters and mounts its own overlay scrollbar
+   elements. They are hard-coded neutral gray, so they need the same palette
+   or they become a cold gray strip in the middle of the warm UI. */
+html[data-ag-cny27-full-ui="1"] [data-testid="overlay-scrollbar-thumb"] {
+  background-color: var(--cny-ui-scroll-thumb) !important;
+}
+html[data-ag-cny27-full-ui="1"] [data-testid="overlay-scrollbar"]:is(
+  [data-expanded="true"], [data-hovered="true"], [data-dragging="true"]
+) [data-testid="overlay-scrollbar-thumb"] {
+  background-color: var(--cny-ui-scroll-hover) !important;
+}
+.ag-cny27-ui-backdrop,
+.ag-cny27-ui-frame,
+.ag-cny27-sidebar-ornament {
+  position: absolute !important;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+.ag-cny27-ui-backdrop {
+  z-index: -1;
+  background: var(--cny-ui-main-bg);
+  contain: strict;
+}
+.ag-cny27-ui-frame {
+  z-index: 4;
+  contain: layout style paint;
+  container: cny27-ui-main / inline-size;
+}
+.ag-cny27-sidebar-ornament {
+  z-index: -1;
+  contain: strict;
+  background: var(--cny-ui-sidebar-bg);
+}
+.ag-cny27-sidebar-ornament::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 95% 26% at 18% 100%, rgba(226, 128, 42, 0.18), transparent 74%),
+    linear-gradient(180deg, rgba(228, 168, 92, 0.08), transparent 18%);
+}
+.ag-cny27-ui-paper {
+  position: absolute;
+  inset: 0;
+  background:
+    var(--cny-ui-warm-floor),
+    repeating-linear-gradient(125deg, rgba(182, 122, 62, 0.03) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(35deg, rgba(182, 122, 62, 0.025) 0 1px, transparent 1px 22px);
+  opacity: var(--cny-ui-grain-opacity);
+}
+.ag-cny27-ui-moon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(620px, 70%);
+  height: min(240px, 40%);
+  background-image: var(--cny-moon-art);
+  background-size: cover;
+  background-position: right top;
+  background-repeat: no-repeat;
+  opacity: var(--cny-ui-moon-opacity);
+  mix-blend-mode: var(--cny-ui-moon-blend);
+  filter: var(--cny-ui-moon-filter);
+  mask-image:
+    linear-gradient(to left, #000 28%, rgba(0, 0, 0, 0.55) 62%, transparent 98%),
+    linear-gradient(to bottom, #000 26%, rgba(0, 0, 0, 0.45) 66%, transparent 98%);
+  mask-composite: intersect;
+  transition: opacity 0.45s ease-out;
+}
+.ag-cny27-ui-eave {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--cny-ui-eave);
+}
+.ag-cny27-ui-eave::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 36px;
+  background: radial-gradient(ellipse 60% 100% at 50% 0, rgba(238, 166, 78, 0.14), transparent 76%);
+}
+.ag-cny27-ui-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none !important;
+}
+.ag-cny27-ui-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  opacity: 0.9;
+}
+.ag-cny27-ui-corner::before,
+.ag-cny27-ui-corner::after {
+  content: "";
+  position: absolute;
+  border-color: var(--cny-ui-corner);
+  border-style: solid;
+  border-width: 0;
+}
+.ag-cny27-ui-corner::before { inset: 0; }
+.ag-cny27-ui-corner::after { inset: 4px; }
+.ag-cny27-ui-c-tl { top: 8px; left: 8px; }
+.ag-cny27-ui-c-tl::before, .ag-cny27-ui-c-tl::after { border-top-width: 1px; border-left-width: 1px; }
+.ag-cny27-ui-c-tr { top: 8px; right: 8px; }
+.ag-cny27-ui-c-tr::before, .ag-cny27-ui-c-tr::after { border-top-width: 1px; border-right-width: 1px; }
+.ag-cny27-ui-c-bl { bottom: 8px; left: 8px; }
+.ag-cny27-ui-c-bl::before, .ag-cny27-ui-c-bl::after { border-bottom-width: 1px; border-left-width: 1px; }
+.ag-cny27-ui-c-br { bottom: 8px; right: 8px; }
+.ag-cny27-ui-c-br::before, .ag-cny27-ui-c-br::after { border-bottom-width: 1px; border-right-width: 1px; }
+@container cny27-ui-main (max-width: 580px) {
+  .ag-cny27-ui-moon { display: none; }
+}
+@container cny27-ui-main (max-width: 420px) {
+  .ag-cny27-ui-corner { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-cny27-ui-moon { transition: none !important; }
 }

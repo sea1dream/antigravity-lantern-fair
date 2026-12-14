@@ -4,7 +4,7 @@
 
 # 上元灯市 · Antigravity Lantern Fair
 
-**把一条会呼吸的元宵灯街，点亮在 Antigravity 输入框上。**
+**把一条会呼吸的元宵灯街，点亮在 Antigravity 输入框与整个界面上。**
 
 [![Version](https://img.shields.io/badge/Version-0.1.0-c2410c?style=flat-square)](package.json)
 [![Architecture](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20Sidecar-b45309?style=flat-square)](#快速开始)
@@ -14,11 +14,11 @@
 
 <br />
 
-<a href="https://cdn.jsdelivr.net/gh/Games55k/antigravity-lantern-fair@main/film/lantern-fair-share.mp4">
+<a href="https://cdn.jsdelivr.net/gh/sea1dream/antigravity-lantern-fair@main/film/lantern-fair-share.mp4">
   <img src="film/cover.jpg" alt="鲤鱼灯特写，点击播放《上元灯市》3D 宣传片" width="100%" />
 </a>
 
-**[▶ 播放《上元灯市》](https://cdn.jsdelivr.net/gh/Games55k/antigravity-lantern-fair@main/film/lantern-fair-share.mp4)** · 40 秒 · 原创配乐《桥上月》 · [MP4 文件](film/lantern-fair-share.mp4)
+**[▶ 播放《上元灯市》](https://cdn.jsdelivr.net/gh/sea1dream/antigravity-lantern-fair@main/film/lantern-fair-share.mp4)** · 40 秒 · 原创配乐《桥上月》 · [MP4 文件](film/lantern-fair-share.mp4)
 
 </div>
 
@@ -27,16 +27,17 @@
 ## ✨ 特色
 
 - **微缩灯市街景** — 沿输入框上沿展开牌楼（按北京时间倒数至丁未春节，当天起转为新春贺词）、花灯摊、包子铺、糖葫芦车、花摊、鲤鱼灯石板街、红梅小羊、石桥与茶楼，随窗口宽度自适应排布。
+- **全界面灯市延展** — 通过覆盖 Antigravity 自身的语义色板，将宣纸暖金 / 上元夜墨延续到标题栏、侧边栏、主画布、普通卡片、代码块、菜单、滚动条与文本选区；主画布另有屋脊水印、檐线、角花和只出现在留白处的远灯。装饰全部点击穿透、不改动宿主布局，打开 Customizations 等无输入框页面时仍保留同一套配色。
 - **随状态演绎的夜市故事** — 闲时游人逛摊、蒸笼冒热气、小羊低头轻嗅；**思考时**红衣游人提灯穿街过桥，摊主举灯、小羊凑近看灯、行人拱手让路，推开茶楼格扇入内；**完成时**绽放打铁花，高缓存命中时宫灯短暂提亮。
 - **檐角鞭炮上下文指示** — 茶楼檐角垂挂红纸鞭炮，每消耗 `5%` 上下文接长一枚（最多 20 枚），高占用时流苏泛起暖光，上下文压缩时自下而上逐节燃放；右侧空间不足时自动隐藏。
-- **无侵入避让与轻量化渲染** — 不改变输入框原有尺寸与控件交互，鼠标点击完全穿透；消息文字或弹窗靠近上沿时自动柔和淡出，长文本覆盖时框内夜景自动淡化。预渲染光晕精灵、静态街景缓存与按需 DOM 检测，打字和空闲零重排负担，支持系统「减少动态效果」。
+- **无侵入避让与轻量化渲染** — 不改变输入框原有尺寸与控件交互，鼠标点击完全穿透；消息文字、媒体、控件或弹窗靠近上沿时灯街自动淡出，长文本覆盖时框内夜景自动淡化。预渲染光晕精灵、静态街景缓存与按需 DOM 检测，打字和空闲零重排负担，支持系统「减少动态效果」。
 - **标准 Plugin + Sidecar，卸载无残留** — 零第三方依赖、完全离线内联；安装后进入 Antigravity 插件面板直接可见、可开关；禁用或卸载时由守护进程清理 + 页面端心跳租约自毁双重兜底，秒级恢复原生界面。
 
 ---
 
 ## 🌓 深浅色适配
 
-自动跟随 Antigravity 宿主深浅色主题切换，保留原生工具栏与按钮可读性。
+自动跟随 Antigravity 宿主深浅色主题切换（包括有输入框与无输入框的页面），保留原生工具栏与按钮可读性。
 
 <p align="center">
   <img src="docs/preview-dark.gif" alt="上元灯市深色模式动态预览" width="100%" />
@@ -57,10 +58,10 @@
 
 ```sh
 # 远程一键安装（无需提前 clone）
-curl -fsSL https://raw.githubusercontent.com/Games55k/antigravity-lantern-fair/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sea1dream/antigravity-lantern-fair/main/install.sh | sh
 
 # 或先 clone 查看源码再安装
-git clone https://github.com/Games55k/antigravity-lantern-fair.git
+git clone https://github.com/sea1dream/antigravity-lantern-fair.git
 cd antigravity-lantern-fair
 sh ./install.sh                            # 安装至 ~/.gemini/config/plugins/antigravity-lantern-fair 并立即生效
 sh ./install.sh --status                   # 查看插件、CDP 端口、守护进程与遥测状态
@@ -71,11 +72,12 @@ sh ./install.sh --uninstall --purge-data   # 卸载并一并清除日志与用�
 **Windows (PowerShell)**
 
 ```powershell
-git clone https://github.com/Games55k/antigravity-lantern-fair.git
+git clone https://github.com/sea1dream/antigravity-lantern-fair.git
 cd antigravity-lantern-fair
-npm run install:plugin                     # 安装为 Antigravity Plugin + Sidecar 并立即生效
-npm run status                             # 查看运行状态
-npm run uninstall:plugin                   # 彻底卸载插件并恢复原生输入框
+powershell -ExecutionPolicy Bypass -File .\install.ps1              # 安装为 Antigravity Plugin + Sidecar 并立即生效
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Status      # 查看运行状态
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall   # 彻底卸载插件并恢复原生界面
+# 也可使用等价命令：npm run install:plugin / npm run status / npm run uninstall:plugin
 ```
 
 安装完成后，源码目录可随时删掉；后续既可以在 Antigravity 的 **Plugins / Customizations** 面板里直接禁用或卸载，也可以在任意位置执行：
@@ -94,14 +96,14 @@ sh ~/.gemini/config/plugins/antigravity-lantern-fair/install.sh --uninstall
 npm run preview
 ```
 
-打开 <http://127.0.0.1:4277/> 即可体验。
+打开 <http://127.0.0.1:4277/> 即可体验输入框灯市；打开 <http://127.0.0.1:4277/full-ui.html> 可在「原生 / 仅输入框 / 全界面灯市」之间切换，并验证深浅色、欢迎页与窗口宽度变化。
 
 ### 🤖 使用 AI Agent 辅助安装
 
 仓库内置了面向 AI Agent 的安装指南 [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md)，可交给 **Claude Code / Codex / Cursor** 等外部终端 Agent 自动完成检查、安装与验证：
 
 ```text
-请参考 https://github.com/Games55k/antigravity-lantern-fair 的 docs/AGENT_INSTALL.md，帮我安装并启用上元灯市插件，完成后确认运行状态。
+请参考 https://github.com/sea1dream/antigravity-lantern-fair 的 docs/AGENT_INSTALL.md，帮我安装并启用上元灯市插件，完成后确认运行状态。
 ```
 
 > **提示**：Antigravity 内置 Agent 出于宿主安全策略，通常会拒绝连接并注入自身运行的宿主进程；如果你是在 Antigravity 里直接提问，建议先让它帮忙审查代码，再自己把上方的一行安装命令粘贴到系统终端执行。
@@ -110,11 +112,14 @@ npm run preview
 
 ## ⚙️ 配置项
 
-用户配置位于 `~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/config.json`（本地开发也可直接放在仓库根目录 `config.json`）。复制 [config.example.json](config.example.json) 修改即可，守护进程会在下一轮询自动热生效：
+用户配置位于宿主交给插件的插件数据目录，通常为 `~/.gemini/antigravity/plugin_data/antigravity-lantern-fair/config.json`（同时兼容旧版 `~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/config.json`；本地开发也可直接放在仓库根目录 `config.json`）。复制 [config.example.json](config.example.json) 修改即可，守护进程会在下一轮询自动热生效：
 
 | 配置项 | 默认值 | 说明 |
 | --- | :---: | --- |
 | `enabled` | `true` | 启用或暂停皮肤 |
+| `fullUiEnabled` | `true` | 把灯市配色与装饰延展到整个 Antigravity 界面；关闭后只保留输入框灯市 |
+| `fullUiAmbientLanterns` | `true` | 在输入框两侧的空白留白处显示缓缓上升的远灯；空间不足时自动隐藏 |
+| `friezeAlwaysVisible` | `false` | 即使消息或控件靠近上沿也强制显示输入框上沿灯街；弹出菜单仍会避让 |
 | `sparksEnabled` | `true` | 火星、天灯及鞭炮燃放时的红纸金星 |
 | `fireworksEnabled` | `true` | 生成完成打铁花与上下文压缩燃放效果 |
 | `contextMeterEnabled` | `true` | 茶楼檐角鞭炮（右侧空间不足或有控件时自动隐藏） |
@@ -142,7 +147,7 @@ npm run preview
 ### 文件与数据路径
 
 - **插件安装目录（只读）**：`~/.gemini/config/plugins/antigravity-lantern-fair/`
-- **运行时数据目录（锁文件、日志与用户配置）**：`~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/`
+- **运行时数据目录（锁文件、日志与用户配置）**：宿主提供的 `~/.gemini/antigravity/plugin_data/antigravity-lantern-fair/`（旧版兼容回退路径为 `~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/`）
 
 ### 状态与压缩判定
 
@@ -177,6 +182,8 @@ uv run --no-project --python 3.11 --with bpy==4.5.3 python -B art/garland.py --b
 
 ---
 
-## 📄 License
+## 📄 License & Attribution
 
 [MIT](LICENSE)
+
+> **Fork 说明**：本仓库基于原作者 [Games55k/antigravity-lantern-fair](https://github.com/Games55k/antigravity-lantern-fair)（MIT 协议）Fork 并在其基础上扩展了全界面灯市配色/装饰、轻量化配置热更新、高刷帧率支持、跨年倒计时与 Windows 进程校验/安装脚本，完整保留原版权与上游致谢。

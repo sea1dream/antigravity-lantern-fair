@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>上元灯市 · Antigravity 全界面预览</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    html[data-theme="light"] {
+      --host-chrome: #f3f3f3;
+      --host-main: #ffffff;
+      --host-ink: #1e1e1e;
+      --host-muted: #666666;
+      --host-border: #e5e5e5;
+      --host-hover: rgba(0, 0, 0, 0.05);
+      --host-active: rgba(0, 0, 0, 0.08);
+      --host-code: #f5f5f5;
+      color-scheme: light;
+    }
+    html[data-theme="dark"] {
+      --host-chrome: #181818;
+      --host-main: #1f1f1f;
+      --host-ink: #ececec;
+      --host-muted: #9a9a9a;
+      --host-border: #2f2f2f;
+      --host-hover: rgba(255, 255, 255, 0.07);
+      --host-active: rgba(255, 255, 255, 0.11);
+      --host-code: #262626;
+      color-scheme: dark;
+    }
+    body {
+      background: var(--host-chrome);
+      color: var(--host-ink);
+    }
+    .app-root {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      background: var(--host-chrome);
+    }
+    .app-titlebar {
+      height: 38px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: var(--host-chrome);
+      border-bottom: 1px solid var(--host-border);
+      gap: 10px;
+    }
+    .tb-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tb-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--host-ink);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .tb-btn:hover { background: var(--host-hover); }
+    .tb-btn[aria-pressed="true"] {
+      background: var(--host-active);
+      border-color: var(--host-border);
+      font-weight: 600;
+    }
+    .app-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+    .app-sidebar {
+      width: 236px;
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 8px;
+      background: var(--host-chrome);
+      border-right: 1px solid var(--host-border);
+      gap: 4px;
+    }
+    .side-inner {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--host-chrome);
+      overflow-y: auto;
+      gap: 2px;
+    }
+    .side-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--host-ink);
+      padding: 7px 10px;
+      border-radius: 7px;
+      text-align: left;
+      font: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .side-item:hover { background: var(--host-hover); }
+    .side-item[aria-current="page"] { background: var(--host-active); font-weight: 600; }
+    .side-section {
+      font-size: 11px;
+      color: var(--host-muted);
+      padding: 12px 10px 4px;
+    }
+    kbd {
+      font: 10.5px/1.2 ui-monospace, monospace;
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--host-border);
+      background: var(--host-hover);
+      color: var(--host-muted);
+    }
+    .app-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--host-main);
+      border-top-left-radius: 14px;
+      border-left: 1px solid var(--host-border);
+      border-top: 1px solid var(--host-border);
+      overflow: hidden;
+    }
+    .thread-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--host-main);
+    }
+    .thread-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 36px 28px 96px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--host-main);
+    }
+    .thread-col {
+      width: min(740px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg-user {
+      align-self: flex-end;
+      padding: 9px 14px;
+      border-radius: 12px;
+      background: var(--host-hover);
+      border: 1px solid var(--host-border);
+      max-width: 82%;
+    }
+    .msg-ai h3 { margin: 0 0 8px; font-size: 15px; }
+    .msg-ai p { margin: 0 0 10px; }
+    .msg-ai blockquote {
+      margin: 8px 0;
+      padding: 6px 12px;
+      border-left: 3px solid var(--host-border);
+      color: var(--host-muted);
+    }
+    .msg-ai pre {
+      margin: 10px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--muted, var(--host-code));
+      border: 1px solid var(--border, var(--host-border));
+      overflow-x: auto;
+      font: 12.5px/1.55 ui-monospace, Consolas, monospace;
+    }
+    .msg-ai hr { border: 0; height: 1px; background: var(--host-border); margin: 14px 0; }
+    .welcome-view {
+      margin: auto;
+      width: min(520px, 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding-bottom: 48px;
+    }
+    .welcome-title { font-size: 24px; font-weight: 500; margin: 0; }
+    .welcome-list { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+    .welcome-list button {
+      border: 0;
+      background: transparent;
+      color: var(--host-ink);
+      text-align: left;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font: inherit;
+      cursor: pointer;
+    }
+    .welcome-list button:hover { background: var(--host-hover); }
+    .composer-dock {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 24px 18px;
+      background: var(--host-main);
+    }
+    .workspace-bar {
+      width: min(768px, 100%);
+      display: flex;
+      gap: 10px;
+      padding: 4px 8px 6px;
+      color: var(--host-muted);
+      font-size: 12px;
+    }
+    .workspace-bar button {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .workspace-bar button:hover { background: var(--host-hover); }
+    .surface-composer {
+      width: min(768px, 100%);
+      padding: 1px;
+      border-radius: 16px;
+      background: var(--host-main);
+      box-shadow: 0 0 0 1px var(--host-border);
+    }
+    .surface-composer-card {
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--host-main);
+    }
+    .editor-shell { position: relative; font-size: 14px; line-height: 24px; }
+    .mock-editor { outline: none; padding: 8px; min-height: 40px; white-space: pre-wrap; }
+    .mock-placeholder { position: absolute; inset: 8px; margin: 0; opacity: .62; pointer-events: none; }
+    .agy-composer-footer {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      font-size: 12px;
+    }
+    .footer-group { display: flex; align-items: center; gap: 10px; }
+    .mock-send {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--host-ink);
+      color: var(--host-main);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app-root">
+    <header class="app-titlebar">
+      <div class="tb-group">
+        <strong>上元灯市 · 全界面预览</strong>
+      </div>
+      <div class="tb-group">
+        <button class="tb-btn" id="m-native" aria-pressed="false">原生</button>
+        <button class="tb-btn" id="m-composer" aria-pressed="false">仅输入框</button>
+        <button class="tb-btn" id="m-full" aria-pressed="true">全界面灯市</button>
+        <button class="tb-btn" id="b-view">切到欢迎页</button>
+        <button class="tb-btn" id="b-frieze" aria-pressed="false">强制显示灯街</button>
+        <button class="tb-btn" id="b-think" aria-pressed="false">模拟思考</button>
+        <button class="tb-btn" id="b-fw">打铁花</button>
+        <button class="tb-btn" id="b-theme">切换深色</button>
+      </div>
+    </header>
+    <div class="app-body">
+      <aside class="app-sidebar">
+        <div class="side-inner">
+          <button class="side-item"><span>+ New Conversation</span><kbd>Ctrl+N</kbd></button>
+          <button class="side-item"><span>Automations</span></button>
+          <button class="side-item"><span>Plugins</span></button>
+          <div class="side-section">Projects · temp</div>
+          <button class="side-item" aria-current="page"><span>上元灯市全界面主题</span><kbd>Ctrl+1</kbd></button>
+          <button class="side-item"><span>GitHub Repository Review</span><kbd>Ctrl+2</kbd></button>
+          <button class="side-item"><span>Chrome Extension Lab</span><kbd>Ctrl+3</kbd></button>
+          <button class="side-item"><span>Resume Rewrite Notes</span><kbd>Ctrl+4</kbd></button>
+        </div>
+        <button class="side-item"><span>Settings</span></button>
+      </aside>
+      <main class="app-main" data-cascade-id="preview-full-ui">
+        <div class="thread-wrap">
+          <div class="thread-scroll">
+            <div class="thread-col" id="chat-view">
+              <div class="msg-user">能不能照着上元灯市风格，把装饰扩展到整个 Antigravity UI？</div>
+              <div class="msg-ai">
+                <h3>上元灯市 · 全界面主题</h3>
+                <p>已将宣纸暖金（浅色）与上元夜墨（深色）视觉体系延展至顶部标题栏、侧边栏、主画布、滚动条与代码块，同时保持全部装饰点击穿透且零布局偏移。</p>
+                <blockquote>闲时摊前人来人往，思考时提灯过桥、檐灯微亮，完成时绽放打铁花，留白处孔明灯缓缓升起。</blockquote>
+                <pre><code>{
+  "enabled": true,
+  "fullUiEnabled": true,
+  "fullUiAmbientLanterns": true,
+  "targetFps": 60
+}</code></pre>
+                <hr>
+                <p>点击顶部按钮可在「原生 / 仅输入框 / 全界面灯市」以及深浅主题之间实时对比。</p>
+              </div>
+            </div>
+            <div class="welcome-view" id="welcome-view" hidden>
+              <h2 class="welcome-title">Welcome back. Where should we pick up?</h2>
+              <div class="welcome-list">
+                <button>Build me a web app</button>
+                <button>Add a Gemini feature to my app</button>
+                <button>Bring over my setup from other Agentic Developer Tools</button>
+              </div>
+            </div>
+          </div>
+          <div class="composer-dock">
+            <div class="workspace-bar" id="workspace-bar" hidden>
+              <button>This Computer ▾</button>
+              <button>temp ▾</button>
+              <button>Local Checkout ▾</button>
+            </div>
+            <div class="surface-composer" data-testid="agent-input-box">
+              <div class="surface-composer-card">
+                <div class="editor-shell">
+                  <div class="mock-editor" contenteditable="true" role="combobox" aria-label="消息"></div>
+                  <p class="mock-placeholder pointer-events-none">Ask anything, @ to mention, / for actions</p>
+                </div>
+                <div class="agy-composer-footer" data-testid="composer-footer">
+                  <div class="footer-group">
+                    <span>+</span>
+                    <span data-testid="model-selector-trigger">Gemini 4 Neon High ▾</span>
+                  </div>
+                  <div class="footer-group">
+                    <span>Turbo ▾</span>
+                    <button class="mock-send" data-testid="send-button" aria-label="发送">↑</button>
+                    <button class="mock-send" id="cancel" data-testid="input-cancel-button" aria-label="停止" hidden>■</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/src/runtime/lantern-composer.js"></script>
+  <script type="module">
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    if (params.get('theme') === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+      $('b-theme').textContent = '切换浅色';
+    }
+    if (params.get('view') === 'welcome') {
+      $('welcome-view').hidden = false;
+      $('chat-view').hidden = true;
+      $('workspace-bar').hidden = false;
+      $('b-view').textContent = '切到对话页';
+    }
+    const cssText = await fetch('/src/runtime/composer-skin.css').then(r => r.text());
+    const ctl = window.__agCny27Voxel = window.__agCny27VoxelFactory({
+      cssText,
+      initialContextPct: 58,
+      config: {
+        enabled: true,
+        fullUiEnabled: params.get('fullUi') !== '0',
+        fullUiAmbientLanterns: true,
+        friezeAlwaysVisible: params.get('frieze') === '1'
+      }
+    });
+    const setMode = (mode) => {
+      $('m-native').setAttribute('aria-pressed', mode === 'native');
+      $('m-composer').setAttribute('aria-pressed', mode === 'composer');
+      $('m-full').setAttribute('aria-pressed', mode === 'full');
+      ctl.syncConfig({ enabled: mode !== 'native', fullUiEnabled: mode === 'full' });
+    };
+    $('m-native').onclick = () => setMode('native');
+    $('m-composer').onclick = () => setMode('composer');
+    $('m-full').onclick = () => setMode('full');
+    $('b-theme').onclick = () => {
+      const html = document.documentElement;
+      const dark = html.dataset.theme === 'dark';
+      html.dataset.theme = dark ? 'light' : 'dark';
+      $('b-theme').textContent = dark ? '切换深色' : '切换浅色';
+    };
+    $('b-view').onclick = () => {
+      const toWelcome = $('welcome-view').hidden;
+      $('welcome-view').hidden = !toWelcome;
+      $('chat-view').hidden = toWelcome;
+      $('workspace-bar').hidden = !toWelcome;
+      $('b-view').textContent = toWelcome ? '切到对话页' : '切到欢迎页';
+      window.dispatchEvent(new Event('resize'));
+    };
+    $('b-frieze').onclick = () => {
+      const next = $('b-frieze').getAttribute('aria-pressed') !== 'true';
+      $('b-frieze').setAttribute('aria-pressed', next);
+      ctl.syncConfig({ friezeAlwaysVisible: next });
+    };
+    $('b-think').onclick = () => {
+      const on = $('cancel').hidden;
+      $('cancel').hidden = !on;
+      document.querySelector('[data-testid="send-button"]').hidden = on;
+      $('b-think').setAttribute('aria-pressed', on);
+      $('b-think').textContent = on ? '模拟完成' : '模拟思考';
+    };
+    $('cancel').onclick = () => $('b-think').click();
+    $('b-fw').onclick = () => ctl.launchFirework();
+    const editor = document.querySelector('.mock-editor');
+    const placeholder = document.querySelector('.mock-placeholder');
+    editor.oninput = () => { placeholder.hidden = Boolean(editor.textContent.trim()); };
+  </script>
+</body>
+</html>

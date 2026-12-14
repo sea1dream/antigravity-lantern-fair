@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # 上元灯市 (Antigravity Lantern Fair) — Plugin + Sidecar Installer (Zero Dependencies)
-# Remote: curl -fsSL https://raw.githubusercontent.com/Games55k/antigravity-lantern-fair/main/install.sh | sh
+# Remote: curl -fsSL https://raw.githubusercontent.com/sea1dream/antigravity-lantern-fair/main/install.sh | sh
 # Local:
 #   sh ./install.sh                        # Install as Antigravity Plugin + Sidecar & start now
 #   sh ./install.sh --uninstall            # Stop daemon, restore native UI, remove plugin dir
@@ -9,7 +9,7 @@
 #   sh ./install.sh --once                 # One-shot inject without installing plugin
 set -eu
 
-REPO_TAR_URL="https://github.com/Games55k/antigravity-lantern-fair/archive/refs/heads/main.tar.gz"
+REPO_TAR_URL="https://github.com/sea1dream/antigravity-lantern-fair/archive/refs/heads/main.tar.gz"
 
 is_valid_node() {
   [ -x "$1" ] || return 1

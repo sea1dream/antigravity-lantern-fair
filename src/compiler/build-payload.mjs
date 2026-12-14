@@ -17,6 +17,7 @@ const ASSETS = [
 
 const assetCache = new Map();
 let sourceCache = null;
+const runtimeHashCache = new Map();
 const hashCache = new Map();
 const exprCache = new Map();
 
@@ -45,6 +46,7 @@ function loadSources() {
   const runtimeCode = inline(RUNTIME_PATH);
   const cssJson = JSON.stringify(cssText);
   sourceCache = { stamp, cssText, runtimeCode, cssJson };
+  runtimeHashCache.clear();
   hashCache.clear();
   exprCache.clear();
   return sourceCache;
@@ -54,6 +56,19 @@ export function buildInjectPayload(config = {}, initialTelemetry = null) {
   const src = loadSources();
   const cfgJson = JSON.stringify(config);
   const initCtx = Number.isFinite(initialTelemetry?.contextPct) ? initialTelemetry.contextPct : 0;
+
+  let runtimeHash = runtimeHashCache.get(src.stamp);
+  if (!runtimeHash) {
+    runtimeHash = crypto
+      .createHash('sha256')
+      .update(src.cssText)
+      .update('\0')
+      .update(src.runtimeCode)
+      .digest('hex')
+      .slice(0, 16);
+    runtimeHashCache.clear();
+    runtimeHashCache.set(src.stamp, runtimeHash);
+  }
 
   let codeHash = hashCache.get(cfgJson);
   if (!codeHash) {
@@ -75,15 +90,18 @@ export function buildInjectPayload(config = {}, initialTelemetry = null) {
   if (cached) return cached;
 
   const hashJson = JSON.stringify(codeHash);
+  const runtimeHashJson = JSON.stringify(runtimeHash);
 
   const expression = `(() => {
   try {
     const targetHash = ${hashJson};
+    const targetRuntimeHash = ${runtimeHashJson};
     const cfg = ${cfgJson};
     const existing = globalThis.__agCny27Voxel;
-    if (existing && existing.__cny27Hash === targetHash && typeof existing.syncConfig === 'function') {
+    if (existing && (existing.__cny27RuntimeHash === targetRuntimeHash || existing.__cny27Hash === targetHash) && typeof existing.syncConfig === 'function') {
+      existing.__cny27Hash = targetHash;
       existing.syncConfig(cfg);
-      return { ok: true, reused: true, hash: targetHash };
+      return { ok: true, reused: true, hash: targetHash, runtimeHash: targetRuntimeHash };
     }
     try { globalThis.__agCny27PendingMount?.cancel?.(); } catch {}
     try { delete globalThis.__agCny27PendingMount; } catch {}
@@ -99,8 +117,9 @@ export function buildInjectPayload(config = {}, initialTelemetry = null) {
       try { globalThis.__agCny27Voxel?.destroy?.(); } catch {}
       const ctl = factory({ config: cfg, cssText: ${src.cssJson}, initialContextPct: ${initCtx} });
       ctl.__cny27Hash = targetHash;
+      ctl.__cny27RuntimeHash = targetRuntimeHash;
       globalThis.__agCny27Voxel = ctl;
-      return { ok: Boolean(ctl && ctl.ok), mounted: true, hash: targetHash };
+      return { ok: Boolean(ctl && ctl.ok), mounted: true, hash: targetHash, runtimeHash: targetRuntimeHash };
     };
     if (!document.documentElement || document.readyState === 'loading') {
       const onReady = () => {
@@ -111,7 +130,7 @@ export function buildInjectPayload(config = {}, initialTelemetry = null) {
         cancel() { document.removeEventListener('DOMContentLoaded', onReady); }
       };
       document.addEventListener('DOMContentLoaded', onReady, { once: true });
-      return { ok: true, deferred: true, hash: targetHash };
+      return { ok: true, deferred: true, hash: targetHash, runtimeHash: targetRuntimeHash };
     }
     return mount();
   } catch (err) {
@@ -119,10 +138,23 @@ export function buildInjectPayload(config = {}, initialTelemetry = null) {
   }
 })()`;
 
-  const result = { expression, codeHash };
+  const result = { expression, codeHash, runtimeHash, cfgJson };
   if (exprCache.size > 16) exprCache.clear();
   exprCache.set(exprKey, result);
   return result;
+}
+
+export function buildConfigSyncExpression(config = {}) {
+  const cfgJson = JSON.stringify(config);
+  return `(() => {
+  try {
+    const api = globalThis.__agCny27Voxel;
+    if (!api || typeof api.syncConfig !== 'function') return { ok: false, unmounted: true };
+    return api.syncConfig(${cfgJson});
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err).slice(0, 200) };
+  }
+})()`;
 }
 
 export function buildTelemetryPushExpression(telemetry) {
@@ -180,7 +212,13 @@ export const TEARDOWN_EXPRESSION = `(() => {
   try {
     document.querySelectorAll('[data-ag-cny27-card]').forEach((el) => el.removeAttribute('data-ag-cny27-card'));
     document.querySelectorAll('[data-ag-cny27-shell]').forEach((el) => el.removeAttribute('data-ag-cny27-shell'));
+    document.querySelectorAll('[data-ag-cny27-unclip]').forEach((el) => el.removeAttribute('data-ag-cny27-unclip'));
+    document.querySelectorAll('[data-ag-cny27-ui]').forEach((el) => el.removeAttribute('data-ag-cny27-ui'));
+    document.querySelectorAll('[data-ag-cny27-ui-pos]').forEach((el) => el.removeAttribute('data-ag-cny27-ui-pos'));
+    document.querySelectorAll('[data-ag-cny27-surface]').forEach((el) => el.removeAttribute('data-ag-cny27-surface'));
     document.documentElement.removeAttribute('data-ag-cny27-theme');
+    document.documentElement.removeAttribute('data-ag-cny27-full-ui');
+    document.documentElement.removeAttribute('data-ag-cny27-ui-state');
   } catch {}
   try { delete globalThis.__agCny27Voxel; } catch {}
   try { delete globalThis.__agCny27VoxelFactory; } catch {}

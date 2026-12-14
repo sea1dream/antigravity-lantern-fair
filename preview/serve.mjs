@@ -27,6 +27,7 @@ const ALLOWED_FILES = new Map([
   ['/src/runtime/lantern-fair.webp', path.join(ROOT_DIR, 'src', 'runtime', 'lantern-fair.webp')],
   ['/src/runtime/lantern-composer.js', path.join(ROOT_DIR, 'src', 'runtime', 'lantern-composer.js')],
   ['/index.html', path.join(ROOT_DIR, 'preview', 'index.html')],
+  ['/full-ui.html', path.join(ROOT_DIR, 'preview', 'full-ui.html')],
   ['/src/runtime/composer-skin.css', path.join(ROOT_DIR, 'src', 'runtime', 'composer-skin.css')],
 ]);
 

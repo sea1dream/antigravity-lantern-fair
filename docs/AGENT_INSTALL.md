@@ -9,7 +9,7 @@
 - **Architecture**: Standard Antigravity **Plugin + Sidecar** (`plugin.json` + `sidecars/daemon/sidecar.json` + `assets/logo.svg`), **zero** MCP servers, **zero** `hooks.json`, **zero** `rules/`, **zero** npm dependencies (do **not** run `npm install`).
 - **Install & Data Paths**:
   - Plugin bundle (read-only after install): `~/.gemini/config/plugins/antigravity-lantern-fair/`
-  - Writable state (lock, logs, optional `config.json`): `~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/`
+  - Writable state (lock, logs, optional `config.json`): host-provided plugin data directory, usually `~/.gemini/antigravity/plugin_data/antigravity-lantern-fair/` (legacy fallback: `~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/`)
 - **No host file mutation**: Never modify Antigravity's application bundle, `.asar`, host `config.json`, or conversation SQLite databases. Telemetry is strictly read-only (`readOnly: true` + `PRAGMA query_only = ON`).
 - **No unsolicited restarts**: Never kill or restart Antigravity itself unless the user explicitly asks you to.
 - **Dual clean uninstall**: Disabling/uninstalling in Antigravity's Plugins UI triggers daemon teardown + page-side heartbeat lease auto-cleanup (~30s fallback even on abrupt kill). CLI uninstall (`sh ./install.sh --uninstall`) stops the verified daemon, cleans all windows, and removes the plugin directory.
@@ -44,7 +44,7 @@ Evaluate the results:
   "pluginDir": ".../.gemini/config/plugins/antigravity-lantern-fair",
   "pluginInstalled": false,
   "pluginEnabledInHost": true,
-  "dataDir": ".../.gemini/antigravity/sidecar_data/antigravity-lantern-fair",
+  "dataDir": ".../.gemini/antigravity/plugin_data/antigravity-lantern-fair",
   "cdpPort": 9222,
   "eligibleWindows": 1,
   "daemonPid": null,
@@ -73,7 +73,7 @@ Use this decision table:
 
 - **macOS / Linux (remote one-liner, no manual clone required)**:
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/Games55k/antigravity-lantern-fair/main/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/sea1dream/antigravity-lantern-fair/main/install.sh | sh
   ```
 - **macOS / Linux (from local checkout)**:
   ```sh
@@ -112,11 +112,13 @@ Then report `http://127.0.0.1:4277/` to the user.
 Only create a user `config.json` if the user asks to customize settings:
 
 ```sh
-mkdir -p ~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair
-cp config.example.json ~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/config.json
+mkdir -p ~/.gemini/antigravity/plugin_data/antigravity-lantern-fair
+cp config.example.json ~/.gemini/antigravity/plugin_data/antigravity-lantern-fair/config.json
+# On an older host that still stores sidecar data elsewhere, use that existing
+# dataDir reported by `--status` instead; the plugin automatically prefers it.
 ```
 
-Supported keys: `enabled`, `sparksEnabled`, `fireworksEnabled`, `contextMeterEnabled`, `cacheGlowEnabled`, `targetFps` (`15`–`120`), `pollIntervalMs` (`800`–`15000`). The running daemon hot-reloads changes automatically on the next poll tick.
+Supported keys: `enabled`, `fullUiEnabled`, `fullUiAmbientLanterns`, `friezeAlwaysVisible`, `sparksEnabled`, `fireworksEnabled`, `contextMeterEnabled`, `cacheGlowEnabled`, `targetFps` (`15`–`120`), `pollIntervalMs` (`800`–`15000`). The running daemon hot-reloads changes automatically on the next poll tick.
 
 ---
 
@@ -125,7 +127,7 @@ Supported keys: `enabled`, `sparksEnabled`, `fireworksEnabled`, `contextMeterEna
 - **For Plugin + Sidecar (Mode A)**:
   ```sh
   sh ./install.sh --status
-  tail -n 20 ~/.gemini/antigravity/sidecar_data/antigravity-lantern-fair/daemon.log
+  tail -n 20 ~/.gemini/antigravity/plugin_data/antigravity-lantern-fair/daemon.log
   ```
   Success criteria:
   - `pluginInstalled` is `true` and `pluginEnabledInHost` is `true`.

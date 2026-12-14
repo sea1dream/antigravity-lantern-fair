@@ -26,7 +26,12 @@ export function resolveDataDir(env = process.env, rootDir = ROOT_DIR) {
       return resolved;
     }
   }
-  return path.join(os.homedir(), '.gemini', 'antigravity', 'sidecar_data', PLUGIN_NAME);
+  const base = path.join(os.homedir(), '.gemini', 'antigravity');
+  // The host sets PLUGIN_DATA for its sidecar, but a standalone CLI has no such variable.
+  const hostData = path.join(base, 'plugin_data', PLUGIN_NAME);
+  if (fs.existsSync(path.join(hostData, 'daemon.lock.json')) ||
+      fs.existsSync(path.join(hostData, 'config.json'))) return hostData;
+  return path.join(base, 'sidecar_data', PLUGIN_NAME);
 }
 
 export const DATA_DIR = resolveDataDir();
@@ -70,6 +75,9 @@ export function readCdpPort(portFile = resolvePortFile(), env = process.env, fal
 
 const DEFAULT_CONFIG = Object.freeze({
   enabled: true,
+  fullUiEnabled: true,
+  fullUiAmbientLanterns: true,
+  friezeAlwaysVisible: false,
   sparksEnabled: true,
   fireworksEnabled: true,
   contextMeterEnabled: true,
@@ -174,6 +182,13 @@ export function writeFileAtomicSync(filePath, content, mode = 0o600) {
   try {
     fs.renameSync(tmp, filePath);
   } catch (err) {
+    if (process.platform === 'win32' && (err?.code === 'EPERM' || err?.code === 'EBUSY')) {
+      try {
+        fs.writeFileSync(filePath, content, { encoding: 'utf8', mode });
+        try { fs.unlinkSync(tmp); } catch {}
+        return;
+      } catch {}
+    }
     try { fs.unlinkSync(tmp); } catch {}
     throw err;
   }
@@ -244,7 +259,8 @@ function queryProcessCommandLineSync(pid, execFn = execFileSync) {
       return raw?.length ? raw.toString('utf8').replace(/\0+/g, ' ').trim() : '';
     }
     if (process.platform === 'win32') {
-      const out = execFn('tasklist', ['/FI', `PID eq ${n}`, '/FO', 'CSV', '/NH'], {
+      const psCmd = `[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);(Get-CimInstance Win32_Process -Filter 'ProcessId=${n}').CommandLine`;
+      const out = execFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psCmd], {
         encoding: 'utf8',
         windowsHide: true,
         timeout: 4000,
@@ -263,15 +279,16 @@ function queryProcessCommandLineSync(pid, execFn = execFileSync) {
   }
 }
 
-export function isExpectedDaemonProcess(pid, lockPath = PID_FILE, { queryCmd = queryProcessCommandLineSync } = {}) {
+export function isExpectedDaemonProcess(pid, lockPath = PID_FILE, { queryCmd = queryProcessCommandLineSync, forStatus = false } = {}) {
   const n = Number(pid);
   if (!Number.isInteger(n) || n <= 0 || !isPidAlive(n)) return false;
   const cmd = queryCmd(n);
   if (cmd == null) return false;
-  if (process.platform === 'win32') {
-    const hasNodeImage = /"(?:node|nodejs|agy-node)\.exe"/i.test(cmd);
+  // The host runs multiple plugins with the same relative entry point.
+  // Allow this form for status only, never as authority to stop a process.
+  if (forStatus && /[/\\]Antigravity\.exe"?\s+--import=\S+\/sidecar_sdk\/register_loader\.js\s+main\.mjs$/i.test(cmd)) {
     const lock = readLockInfo(lockPath);
-    return hasNodeImage && Boolean(lock && lock.pid === n && (lock.token || lock.legacy));
+    return Boolean(lock?.pid === n && lock.token && samePath(lock.rootDir, PLUGIN_DIR));
   }
   return isLanternDaemonCommandLine(cmd);
 }

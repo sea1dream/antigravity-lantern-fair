@@ -1,5 +1,8 @@
 {
   "enabled": true,
+  "fullUiEnabled": true,
+  "fullUiAmbientLanterns": true,
+  "friezeAlwaysVisible": false,
   "sparksEnabled": true,
   "fireworksEnabled": true,
   "contextMeterEnabled": true,

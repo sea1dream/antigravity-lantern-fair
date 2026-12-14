@@ -1,11 +1,14 @@
 // Isolated lifecycle, plugin-disable, lock safety, and teardown race tests.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import {
+  PLUGIN_DIR,
   isExpectedDaemonProcess,
   isLanternDaemonCommandLine,
   isPluginEnabledInHostConfig,
@@ -16,6 +19,7 @@ import {
 } from '../src/cdp/port.mjs';
 import { isEligibleAntigravityPage, isLoopbackDebuggerUrl } from '../src/cdp/transport.mjs';
 import {
+  buildConfigSyncExpression,
   buildHeartbeatExpression,
   buildInjectPayload,
   TEARDOWN_EXPRESSION,
@@ -141,12 +145,94 @@ test('Page-side heartbeat lease auto-destroys runtime after daemon disappears', 
   assert.ok(sandbox.__agCny27Voxel);
   assert.equal(clearedInterval, false);
 
-  // Expire lease without renewal -> self-destroys cleanly.
+  // Config sync updates live instance in-place without remounting or losing heartbeat lease.
+  const prevController = sandbox.__agCny27Voxel;
+  const synced = vm.runInContext(buildConfigSyncExpression({ enabled: true, sparksEnabled: false, targetFps: 120 }), ctx);
+  assert.equal(synced.ok, true);
+  assert.equal(sandbox.__agCny27Voxel, prevController);
+
+  // Full inject payload with updated config also reuses live controller when runtimeHash matches.
+  const reused = vm.runInContext(buildInjectPayload({ enabled: true, sparksEnabled: false, targetFps: 90 }).expression, ctx);
+  assert.equal(reused.ok, true);
+  assert.equal(reused.reused, true);
+  assert.equal(sandbox.__agCny27Voxel, prevController);
+
+  // Even when paused (enabled: false), an expired lease still self-destroys cleanly.
+  const paused = vm.runInContext(buildConfigSyncExpression({ enabled: false }), ctx);
+  assert.equal(paused.ok, true);
   now += 6000;
   pollFn();
   assert.equal(sandbox.__agCny27Voxel, undefined);
   assert.equal(clearedInterval, true);
   assert.equal(styleRemoved, true);
+});
+
+test('Full-UI teardown cleans all full-UI attributes and owned elements without residue', () => {
+  const removedAttrs = [];
+  const docElAttrs = new Map();
+  const makeNode = (name) => ({
+    name,
+    removed: false,
+    remove() { this.removed = true; },
+    removeAttribute(attr) { removedAttrs.push(`${name}:${attr}`); },
+  });
+  const ownedBackdrop = makeNode('backdrop');
+  const mainNode = makeNode('main');
+  const sideNode = makeNode('sidebar');
+  const surfaceNode = makeNode('surface');
+
+  const sandbox = {
+    document: {
+      documentElement: {
+        setAttribute(k, v) { docElAttrs.set(k, v); },
+        removeAttribute(k) { docElAttrs.delete(k); },
+      },
+      getElementById() { return null; },
+      querySelectorAll(sel) {
+        if (sel.includes('data-ag-cny27-owned')) return [ownedBackdrop];
+        if (sel === '[data-ag-cny27-ui]') return [mainNode, sideNode];
+        if (sel === '[data-ag-cny27-ui-pos]') return [mainNode];
+        if (sel === '[data-ag-cny27-surface]') return [surfaceNode];
+        return [];
+      },
+    },
+  };
+  docElAttrs.set('data-ag-cny27-theme', 'light');
+  docElAttrs.set('data-ag-cny27-full-ui', '1');
+  docElAttrs.set('data-ag-cny27-ui-state', 'thinking');
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+
+  const res = vm.runInContext(TEARDOWN_EXPRESSION, ctx);
+  assert.equal(res.ok, true);
+  assert.equal(res.removed, true);
+  assert.equal(ownedBackdrop.removed, true);
+  assert.equal(docElAttrs.size, 0);
+  assert.ok(removedAttrs.includes('main:data-ag-cny27-ui'));
+  assert.ok(removedAttrs.includes('sidebar:data-ag-cny27-ui'));
+  assert.ok(removedAttrs.includes('main:data-ag-cny27-ui-pos'));
+  assert.ok(removedAttrs.includes('surface:data-ag-cny27-surface'));
+});
+
+test('Sidecar keeps polling without a window and exits when disabled', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lantern-wait-'));
+  const host = path.join(dir, 'host.json');
+  syncPluginFiles(undefined, dir);
+  fs.writeFileSync(path.join(dir, 'config.json'), '{"pollIntervalMs":800}');
+  const child = spawn(process.execPath, ['sidecars/daemon/main.mjs'], {
+    cwd: dir, windowsHide: true, timeout: 7000, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, AG_LANTERN_DATA_DIR: dir, AG_HOST_CONFIG_PATH: host,
+      AG_CDP_PORT: '', AG_DEVTOOLS_PORT_FILE: path.join(dir, 'missing-port') },
+  });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let errors = '';
+  child.stderr.on('data', chunk => { errors += chunk; });
+  child.stdout.once('data', () => {
+    fs.writeFileSync(host, JSON.stringify({ plugins: { 'antigravity-lantern-fair': { enabled: false } } }));
+  });
+  const [code] = await once(child, 'close');
+  assert.equal(code, 0, errors);
+  assert.equal(fs.existsSync(path.join(dir, 'daemon.lock.json')), false);
 });
 
 test('isPluginEnabledInHostConfig detects enabled:false and disabled:true cleanly', (t) => {
@@ -181,17 +267,25 @@ test('JSON PID lock verifies token ownership and rejects unrelated command lines
   removeLockIfOwner(lockPath, 'tok-B');
   assert.equal(fs.existsSync(lockPath), true);
 
-  // Command line verification accepts our daemons and rejects unrelated processes.
+  // Command line verification accepts our daemons (including Windows backslash paths) and rejects unrelated processes.
   assert.equal(isLanternDaemonCommandLine('/opt/homebrew/bin/node /repo/src/inject.mjs --watch'), true);
   assert.equal(isLanternDaemonCommandLine('/app/bin/agy-node /plugins/antigravity-lantern-fair/sidecars/daemon/main.mjs'), true);
+  assert.equal(isLanternDaemonCommandLine('"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\demo\\.gemini\\config\\plugins\\antigravity-lantern-fair\\sidecars\\daemon\\main.mjs"'), true);
+  assert.equal(isLanternDaemonCommandLine('"C:\\Program Files\\nodejs\\node.exe" main.mjs'), true);
+  assert.equal(isLanternDaemonCommandLine('"C:\\Program Files\\nodejs\\node.exe" "D:\\app\\server.js"'), false);
   assert.equal(isLanternDaemonCommandLine('/usr/bin/python3 -m http.server'), false);
   assert.equal(isLanternDaemonCommandLine('Electron --type=renderer main.mjs'), false);
 
-  if (process.platform !== 'win32') {
-    assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd: () => '/usr/bin/python3 unrelated.py' }), false);
-    assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd: () => 'node sidecars/daemon/main.mjs' }), true);
-  }
+  assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd: () => '/usr/bin/python3 unrelated.py' }), false);
+  assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd: () => '"C:\\Program Files\\nodejs\\node.exe" "D:\\other\\index.js"' }), false);
+  assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd: () => 'node sidecars/daemon/main.mjs' }), true);
+  assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd: () => '"C:\\Program Files\\nodejs\\node.exe" "D:\\antigravity-lantern-fair\\sidecars\\daemon\\main.mjs"' }), true);
 
+  const queryCmd = () => '"C:/Programs/Antigravity.exe" --import=file:///lib/sidecar_sdk/register_loader.js main.mjs';
+  assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd, forStatus: true }), false);
+  writeLockInfo(lockPath, { ...info, rootDir: PLUGIN_DIR });
+  assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd, forStatus: true }), true);
+  assert.equal(isExpectedDaemonProcess(process.pid, lockPath, { queryCmd }), false);
   removeLockIfOwner(lockPath, 'tok-A');
   assert.equal(fs.existsSync(lockPath), false);
 });
@@ -233,6 +327,7 @@ test('syncPluginFiles copies lean plugin + sidecar bundle without dev/art files'
   assert.equal(fs.existsSync(path.join(target, 'sidecars', 'daemon', 'main.mjs')), true);
   assert.equal(fs.existsSync(path.join(target, 'src', 'runtime', 'lantern-composer.js')), true);
   assert.equal(fs.existsSync(path.join(target, 'install.sh')), true);
+  assert.equal(fs.existsSync(path.join(target, 'install.ps1')), true);
   assert.equal(fs.existsSync(path.join(target, 'art')), false);
   assert.equal(fs.existsSync(path.join(target, 'test')), false);
 });

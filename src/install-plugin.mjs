@@ -30,6 +30,7 @@ const SYNC_FILES = [
   'LICENSE',
   'config.example.json',
   'install.sh',
+  'install.ps1',
   'README.md',
   path.join('assets', 'logo.svg'),
   path.join('docs', 'AGENT_INSTALL.md'),
@@ -98,6 +99,12 @@ export async function installPlugin({ sourceDir = ROOT_DIR, targetDir = PLUGIN_D
   // 2. Sync runtime + Sidecar bundle into Antigravity's plugins directory.
   syncPluginFiles(sourceDir, targetDir);
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  const localCfg = path.join(sourceDir, 'config.json');
+  const userCfg = path.join(DATA_DIR, 'config.json');
+  if (fs.existsSync(localCfg) && !fs.existsSync(userCfg)) {
+    fs.copyFileSync(localCfg, userCfg);
+    console.log(`[lantern-fair] Seeded initial user config to ${userCfg}`);
+  }
   console.log(`[lantern-fair] Synced plugin bundle to ${targetDir}`);
 
   const hostEnabled = isPluginEnabledInHostConfig({ rootDir: targetDir });
@@ -137,7 +144,7 @@ export async function installPlugin({ sourceDir = ROOT_DIR, targetDir = PLUGIN_D
   const status = await getStatus();
   console.log(JSON.stringify(status, null, 2));
   const uninstallCmd = process.platform === 'win32'
-    ? `node "${path.join(targetDir, 'src', 'install-plugin.mjs')}" --uninstall`
+    ? `powershell -ExecutionPolicy Bypass -File "${path.join(targetDir, 'install.ps1')}" -Uninstall`
     : `sh "${path.join(targetDir, 'install.sh')}" --uninstall`;
   console.log(`[lantern-fair] Ready! Plugin: ${targetDir}`);
   console.log(`[lantern-fair] Data & logs: ${DATA_DIR}`);
