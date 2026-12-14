@@ -7,7 +7,8 @@
 **把一条会呼吸的元宵灯街，点亮在 Antigravity 输入框与整个界面上。**
 
 [![Version](https://img.shields.io/badge/Version-0.1.0-c2410c?style=flat-square)](package.json)
-[![Architecture](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20Sidecar-b45309?style=flat-square)](#快速开始)
+[![Scope](https://img.shields.io/badge/Scope-Full%20UI%20%2B%20Composer-b45309?style=flat-square)](#深浅色适配)
+[![Architecture](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20Sidecar-9a3412?style=flat-square)](#快速开始)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-339933?style=flat-square)](#安全与边界)
 [![Theme](https://img.shields.io/badge/Theme-Dark%20%26%20Light-7c3aed?style=flat-square)](#深浅色适配)
 [![License](https://img.shields.io/badge/License-MIT-2563eb?style=flat-square)](LICENSE)
@@ -26,18 +27,27 @@
 
 ## ✨ 特色
 
-- **微缩灯市街景** — 沿输入框上沿展开牌楼（按北京时间倒数至丁未春节，当天起转为新春贺词）、花灯摊、包子铺、糖葫芦车、花摊、鲤鱼灯石板街、红梅小羊、石桥与茶楼，随窗口宽度自适应排布。
-- **全界面灯市延展** — 通过覆盖 Antigravity 自身的语义色板，将宣纸暖金 / 上元夜墨延续到标题栏、侧边栏、主画布、普通卡片、代码块、菜单、滚动条与文本选区；主画布另有屋脊水印、檐线、角花和只出现在留白处的远灯。装饰全部点击穿透、不改动宿主布局，打开 Customizations 等无输入框页面时仍保留同一套配色。
+- **微缩灯市街景** — 沿输入框上沿展开牌楼（按北京时间自动倒数春节，支持 2027–2031 跨年滚动：正月初一显示「新春大吉」，初二至元宵显示「喜气洋洋」，元宵后自动倒数下一年）、花灯摊、包子铺、糖葫芦车、花摊、鲤鱼灯石板街、红梅小羊、石桥与茶楼，随窗口宽度自适应排布。
+- **全界面灯市延展** — 通过覆盖 Antigravity 自身的语义色板，将宣纸暖金 / 上元夜墨延续到标题栏、侧边栏、主画布、普通卡片、代码块、菜单、滚动条与文本选区；主画布另有屋脊水印、檐线、角花和只出现在留白处的远灯。装饰全部点击穿透、不改动宿主布局，打开 Customizations 等无输入框页面时仍保留同一套配色，并可通过 `fullUiEnabled: false` 一键退回原版“仅输入框”模式。
 - **随状态演绎的夜市故事** — 闲时游人逛摊、蒸笼冒热气、小羊低头轻嗅；**思考时**红衣游人提灯穿街过桥，摊主举灯、小羊凑近看灯、行人拱手让路，推开茶楼格扇入内；**完成时**绽放打铁花，高缓存命中时宫灯短暂提亮。
-- **檐角鞭炮上下文指示** — 茶楼檐角垂挂红纸鞭炮，每消耗 `5%` 上下文接长一枚（最多 20 枚），高占用时流苏泛起暖光，上下文压缩时自下而上逐节燃放；右侧空间不足时自动隐藏。
-- **无侵入避让与轻量化渲染** — 不改变输入框原有尺寸与控件交互，鼠标点击完全穿透；消息文字、媒体、控件或弹窗靠近上沿时灯街自动淡出，长文本覆盖时框内夜景自动淡化。预渲染光晕精灵、静态街景缓存与按需 DOM 检测，打字和空闲零重排负担，支持系统「减少动态效果」。
-- **标准 Plugin + Sidecar，卸载无残留** — 零第三方依赖、完全离线内联；安装后进入 Antigravity 插件面板直接可见、可开关；禁用或卸载时由守护进程清理 + 页面端心跳租约自毁双重兜底，秒级恢复原生界面。
+- **檐角鞭炮上下文指示** — 茶楼檐角垂挂红纸鞭炮，每消耗 `5%` 上下文接长一枚（最多 20 枚），高占用时流苏泛起暖光，上下文压缩时自下而上逐节燃放；右侧空间不足时自动隐藏。原生兼容 [Antigravity Dashboard](https://github.com/wycocoyu/agy-context-dashboard)（`#ag-pulse-status-bar` 上下文联动与实时汉化免扫描保护）。
+- **无侵入避让与轻量化渲染** — 不改变输入框原有尺寸与控件交互，鼠标点击完全穿透；消息文字、媒体、控件或弹窗靠近上沿时灯街自动淡出，长文本覆盖时框内夜景自动淡化。预渲染光晕精灵、静态街景缓存与轻量化配置热同步（修改配置不再重载整包贴图），支持最高 `120 FPS` 及系统「减少动态效果」。
+- **标准 Plugin + Sidecar，全平台卸载无残留** — 零第三方依赖、完全离线内联；安装后进入 Antigravity 插件面板直接可见、可开关；提供 macOS / Linux (`install.sh`) 与 Windows (`install.ps1`) 原生安装脚本，禁用或卸载时由守护进程清理 + 页面端心跳租约自毁双重兜底，秒级恢复原生界面。
 
 ---
 
 ## 🌓 深浅色适配
 
 自动跟随 Antigravity 宿主深浅色主题切换（包括有输入框与无输入框的页面），保留原生工具栏与按钮可读性。
+
+### 全界面灯市效果（上元夜墨 / 宣纸暖金）
+
+<p align="center">
+  <img src="docs/preview-full-dark.png" alt="上元灯市全界面深色模式预览" width="100%" />
+  <img src="docs/preview-full-light.png" alt="上元灯市全界面浅色模式预览" width="100%" />
+</p>
+
+### 输入框微缩灯街动效细节
 
 <p align="center">
   <img src="docs/preview-dark.gif" alt="上元灯市深色模式动态预览" width="100%" />
@@ -48,7 +58,7 @@
 
 ## 🚀 快速开始
 
-> 零第三方依赖，**无需 `npm install`**。需要 **Node.js >= 22.13**（macOS / Linux 下 `install.sh` 会自动兜底使用 Antigravity 内置的 `agy-node`）。
+> 零第三方依赖，**无需 `npm install`**。需要 **Node.js >= 22.13**（macOS / Linux 下的 `install.sh` 与 Windows 下的 `install.ps1` 均会自动兜底探测 Antigravity 内置的 `agy-node`）。
 
 ### ⚡ 终端一键安装（推荐）
 
@@ -83,7 +93,13 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall   # 彻底卸�
 安装完成后，源码目录可随时删掉；后续既可以在 Antigravity 的 **Plugins / Customizations** 面板里直接禁用或卸载，也可以在任意位置执行：
 
 ```sh
+# macOS / Linux
 sh ~/.gemini/config/plugins/antigravity-lantern-fair/install.sh --uninstall
+```
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File "$HOME\.gemini\config\plugins\antigravity-lantern-fair\install.ps1" -Uninstall
 ```
 
 > 仅需临时试用或前台调试时，也可在仓库目录直接运行 `npm run inject`（单次注入）、`npm start`（前台守护）或 `npm run remove`（移除当前注入）。
@@ -134,7 +150,7 @@ npm run preview
 - **纯视觉皮肤**：零 MCP Server、零 `hooks.json`、零 `rules/`，不注入任何提示词或 Agent 工具。
 - **不修改宿主文件**：不改动 Antigravity 应用包（`app.asar`）、`state.vscdb` 或宿主 `config.json`；本地 CDP 仅允许连接本机回环地址（`127.0.0.1` / `localhost` / `[::1]`）且校验端口一致。
 - **严格只读遥测**：上下文优先读取当前输入框内 Dashboard 的 `Context window` 读数；未检测到时，仅以 `{ readOnly: true }` + `PRAGMA query_only = ON` 读取当前会话数据库。
-- **进程安全与自动回收**：PID 锁记录进程令牌与命令行校验，避免误杀无关进程；页面端启用心跳租约，守护进程异常退出或被强杀后仍会自动恢复原生界面。
+- **进程安全与自动回收**：PID 锁记录进程令牌并全平台校验完整命令行（含 Windows `Win32_Process.CommandLine`），避免误杀无关进程；页面端启用心跳租约，守护进程异常退出或被强杀后仍会自动恢复原生界面（即使处于 `enabled: false` 暂停状态同样生效）。
 
 > [!NOTE]
 > **非官方社区项目说明**：本项目为独立开源的纯前端视觉美化插件，与 Google / Antigravity 官方无关。它**不接触任何账号凭证或 OAuth Token，不拦截、代理或修改任何模型 API 请求，也不改写宿主安装文件**；但因 Antigravity 尚未开放原生输入框主题 API，皮肤需借助本机回环 CDP 注入样式，请根据个人环境与 [Antigravity 服务条款](https://antigravity.google/terms) 自行评估使用。
@@ -186,4 +202,9 @@ uv run --no-project --python 3.11 --with bpy==4.5.3 python -B art/garland.py --b
 
 [MIT](LICENSE)
 
-> **Fork 说明**：本仓库基于原作者 [Games55k/antigravity-lantern-fair](https://github.com/Games55k/antigravity-lantern-fair)（MIT 协议）Fork 并在其基础上扩展了全界面灯市配色/装饰、轻量化配置热更新、高刷帧率支持、跨年倒计时与 Windows 进程校验/安装脚本，完整保留原版权与上游致谢。
+> **Fork 说明与致谢**：本仓库基于原作者 [Games55k/antigravity-lantern-fair](https://github.com/Games55k/antigravity-lantern-fair)（MIT 协议）Fork 并持续完善，完整保留原版权、3D 美术资产与宣传片。相比上游主要扩展了：
+> - **全界面上元灯市延展**（语义色板统一、主画布屋脊水印/角花/檐线/留白远灯、无输入框页面主题保持、`full-ui.html` 全界面预览页）
+> - **轻量化配置热更新**（拆分 `runtimeHash` 与配置同步，避免修改配置时重复注入整包脚本；修复暂停态心跳回收与 `120 FPS` 上限）
+> - **跨年春节牌楼倒计时**（2027–2031 自动滚动）
+> - **Windows 体验加固**（新增 `install.ps1`、`Win32_Process.CommandLine` 防误杀校验、原子写锁容错与首次安装自动同步本地 `config.json`）
+> - **与 [Antigravity Dashboard](https://github.com/wycocoyu/agy-context-dashboard) 无冲突并存**（跳过 `#ag-pulse-*` / Shadow DOM 容器并标记 `data-ag-i18n-ignore`）

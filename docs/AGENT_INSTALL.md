@@ -81,9 +81,9 @@ Use this decision table:
   ```
 - **Windows (PowerShell)**:
   ```powershell
-  npm run install:plugin
+  powershell -ExecutionPolicy Bypass -File .\install.ps1
   ```
-  (Equivalent to `node src/install-plugin.mjs --install`; uninstall via `npm run uninstall:plugin`.)
+  (Auto-detects Node.js `>= 22.13` or Antigravity's bundled `agy-node.exe`; equivalent to `npm run install:plugin`, status via `.\install.ps1 -Status`, uninstall via `.\install.ps1 -Uninstall`.)
 
 This syncs the lean plugin bundle to `~/.gemini/config/plugins/antigravity-lantern-fair/`, replaces any older verified daemon, and starts the Sidecar daemon immediately so open windows get the skin right away.
 
@@ -103,7 +103,7 @@ Use when the user only wants to preview without connecting to Antigravity:
 npm run preview
 ```
 
-Then report `http://127.0.0.1:4277/` to the user.
+Then report `http://127.0.0.1:4277/` (composer preview) and `http://127.0.0.1:4277/full-ui.html` (full-UI dark/light comparison) to the user.
 
 ---
 
@@ -147,10 +147,20 @@ Report to the user:
 
 - **Complete CLI uninstall** (stops verified daemon, cleans all windows, removes plugin directory):
   ```sh
+  # macOS / Linux
   sh ~/.gemini/config/plugins/antigravity-lantern-fair/install.sh --uninstall
+  ```
+  ```powershell
+  # Windows (PowerShell)
+  powershell -ExecutionPolicy Bypass -File "$HOME\.gemini\config\plugins\antigravity-lantern-fair\install.ps1" -Uninstall
   ```
 - **Also purge saved config and logs**:
   ```sh
+  # macOS / Linux
   sh ~/.gemini/config/plugins/antigravity-lantern-fair/install.sh --uninstall --purge-data
+  ```
+  ```powershell
+  # Windows (PowerShell)
+  powershell -ExecutionPolicy Bypass -File "$HOME\.gemini\config\plugins\antigravity-lantern-fair\install.ps1" -Uninstall -PurgeData
   ```
 - **Custom port file path**: Set `AG_DEVTOOLS_PORT_FILE=/path/to/DevToolsActivePort` or `AG_CDP_PORT=<port>`.
